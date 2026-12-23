@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monkey Mayhem VR</title>
+<meta name="description" content="A free browser VR game for Meta Quest: swing around a jungle island with just your arms, fight other monkeys, shop, ride and get spooked.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐵</text></svg>">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f3a2a;color:#fff7df;font-family:"Trebuchet MS",Verdana,sans-serif}
+#game,#game canvas{position:fixed;inset:0;display:block}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:28px;font-weight:900}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(20px,6vw,90px);background:linear-gradient(90deg,rgba(8,34,24,.88),rgba(8,34,24,.55) 48%,transparent 75%);overflow:auto}
+h1{margin:0;font-size:clamp(46px,9vw,112px);line-height:.88;font-weight:900;color:#ffd23f;text-shadow:0 5px 0 #8a3b12}
+p{margin:0;max-width:34em;font-size:20px;line-height:1.45}
+button{font:900 24px "Trebuchet MS",Verdana,sans-serif;border:0;border-radius:14px;padding:18px 30px;cursor:pointer;color:#2b1206;background:#ffd23f;box-shadow:0 6px 0 #b0730d}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(4px);box-shadow:0 2px 0 #b0730d}button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#vr{font-size:34px;padding:26px 44px}#pc{background:#e8f6ea;box-shadow:0 6px 0 #7fa88a}button:disabled{background:#6d7a70;color:#d8e0da;box-shadow:none;cursor:default;font-size:22px!important}
+#wipe{background:none;box-shadow:none;color:#fff7df;font-size:17px;text-decoration:underline;padding:10px 0;align-self:flex-start}
+.row{display:flex;flex-wrap:wrap;gap:18px}#keys{font-size:16px;opacity:.9}
+#hud{position:fixed;inset:0;pointer-events:none}#money{position:absolute;left:22px;top:18px;font-size:32px;font-weight:900;color:#7dff8a;text-shadow:0 2px 4px #000}
+#hud i{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#toast{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);background:rgba(20,12,8,.85);padding:14px 24px;border-radius:14px;font-size:24px;font-weight:900;text-align:center;white-space:pre-line;color:#ffe9b0;opacity:0;transition:opacity .2s}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/utils/BufferGeometryUtils.js":"./lib/BufferGeometryUtils.min.js","three-mesh-bvh":"./lib/three-mesh-bvh.min.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="load">Growing the jungle...</div>
+<main id="menu" hidden>
+  <h1>Monkey<br>Mayhem</h1>
+  <p>No legs, just arms. Fight for cash, then spend it on fur, robot suits, rides and frights.</p>
+  <div class="row"><button id="vr">ENTER VR</button><button id="pc">Play on this screen</button></div>
+  <p id="msg"></p>
+  <p id="keys">On a computer: WASD to move, mouse to look, Space to jump, click to punch or press a button, walk into a wall to climb it, hold B to go back to the middle.</p>
+  <button id="wipe">Start again with £50</button>
+</main>
+<div id="hud" hidden><div id="money"></div><i></i><div id="toast"></div></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
