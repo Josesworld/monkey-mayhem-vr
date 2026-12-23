@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, V, M, Builder, zone, sign, put, button, toLocal, burst } from './core.js';
 import { COLORS, COLOR_PRICE, OUTFITS, ROBOTS, Monkey, frozen, furOf, wearOf } from './monkey.js';
 
+export const tip = w => w.robot ? '\nHold a TRIGGER to fly where you point' : w.id === 'hero' ? '\nRIGHT trigger: blaster. LEFT trigger: beam' : '';
 export function buildShop() {
   const Z = zone('shop', 72, 42), B = new Builder(Z), W = 20, D = 14, H = 13, I = new THREE.Group(); Z.add(I); Z.inside = I; const wall = 0xf3e7d0;
   // the giant building
@@ -27,8 +28,8 @@ export function buildShop() {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; I.add(g); g.updateWorldMatrix(true, false); g.inv = g.matrixWorld.clone().invert(); const b = new Builder(g), lab = put(g, sign(1.5, .62, ['...'], { px: 384 }), 0, info.sy || 1.55, info.sz ?? -.05); if (!info.noPole) b.cyl(.03, .03, 1.3, 0x444444, 0, .65, -.1, { c: false });
     const buy = () => {
       const s = G.save, own = s.owned.includes(info.id), slot = info.kind === 'color' ? 'color' : 'outfit'; const pos = V(0, 1.4, -1).applyMatrix4(g.matrixWorld);
-      if (own) { if (s[slot] === info.id && slot === 'outfit') { s.outfit = null; G.toast(`Took off: ${info.name}`); } else { s[slot] = info.id; G.toast(`Now wearing: ${info.name}`); } G.store(); }
-      else { if (!G.pay(info.price, info.name)) return; s.owned.push(info.id); s[slot] = info.id; G.store(); G.toast(`Bought ${info.name}!\nCheck the mirror`, 3); G.audio.play('win'); burst(pos, 50, [0xffd23f, 0xff5c8a, 0x5ad1ff], 3, 1.2); }
+      if (own) { if (s[slot] === info.id && slot === 'outfit') { s.outfit = null; G.toast(`Took off: ${info.name}`); } else { s[slot] = info.id; G.toast(`Now wearing: ${info.name}` + tip(info), 4); } G.store(); }
+      else { if (!G.pay(info.price, info.name)) return; s.owned.push(info.id); s[slot] = info.id; G.store(); G.toast(`Bought ${info.name}!` + (tip(info) || '\nCheck the mirror'), 5); G.audio.play('win'); burst(pos, 50, [0xffd23f, 0xff5c8a, 0x5ad1ff], 3, 1.2); }
       G.player.dress(); me.look(furOf(s.color), wearOf(s.outfit)); refresh();
     };
     const bt = button(g, b, 0, .32, info.col || 0x35c759, buy); bt.zone = { get visible() { return Z.visible && I.visible; } }; b.build();

@@ -125,6 +125,12 @@ export function clearLine(a, b) {
   const h = bvh.raycastFirst(_ray, THREE.DoubleSide); return !h || h.distance > L - .3;
 }
 
+// how far a shot travels before it hits something solid
+export function castRay(o, d, max = 60) {
+  _ray.set(o, d); const h = bvh.raycastFirst(_ray, THREE.DoubleSide); let L = h ? Math.min(max, h.distance) : max;
+  for (let t = .5; t < L; t += .5) if (o.y + d.y * t < ground(o.x + d.x * t, o.z + d.z * t)) { L = t; break; } return L;
+}
+
 // ---------- zones: a patch of land with its own coordinates, +z faces the island centre ----------
 export function zone(name, deg, dist) {
   const a = deg * Math.PI / 180, g = new THREE.Group();

@@ -41,7 +41,7 @@ export function buildWaterpark() {
   let sl = null, tip = 12; const PL = V();
   G.updaters.push((dt, T) => {
     if (!Z.visible) return; const P = G.player, l = toLocal(Z, P.head, PL), d = Math.hypot(l.x, l.z); wt.offset.set(T * .02, T * .013); pool.position.y = .56 + Math.sin(T * 1.4) * .012; gate.position.y = lerp(gate.position.y, ticket ? 2.9 : 0, 1 - Math.exp(-4 * dt)); nag -= dt;
-    if (P.mode === 'free' && !ticket && d < RR + .3) { const k = (RR + .3) / Math.max(d, .1), w = toWorld(Z, l.x * k, l.y, l.z * k); P.rig.position.x += w.x - P.head.x; P.rig.position.z += w.z - P.head.z; P.sync(); P.letGo(); P.vel.x *= .2; P.vel.z *= .2; if (nag <= 0) { nag = 5; G.toast('Waterpark: £5 to enter\nPress the button by the ticket desk', 3); G.audio.play('nope'); } }
+    if (P.mode === 'free' && !ticket && d < RR + .3 && l.y > 11) { if (l.y < 14.5) { P.rig.position.y += 14.5 - l.y; P.vel.y = Math.max(0, P.vel.y); P.sync(); } } else if (P.mode === 'free' && !ticket && d < RR + .3) { const k = (RR + .3) / Math.max(d, .1), w = toWorld(Z, l.x * k, l.y, l.z * k); P.rig.position.x += w.x - P.head.x; P.rig.position.z += w.z - P.head.z; P.sync(); P.letGo(); P.vel.x *= .2; P.vel.z *= .2; if (nag <= 0) { nag = 5; G.toast('Waterpark: £5 to enter\nPress the button by the ticket desk', 3); G.audio.play('nope'); } }
     if (ticket && d > RR + 7) ticket = false;
     tip -= dt; bk.rotation.x = tip < 0 ? Math.sin(clamp(-tip / 1.6, 0, 1) * Math.PI) * 2.1 : 0; if (tip < 0 && tip > -1 && Math.random() < dt * 40) burst(toWorld(Z, -3.6 + (Math.random() - .5), 5.2, 8.7), 8, [0xffffff, 0x9fe4ff, 0x4fc3f7], 1.2, 1); if (tip < 0 && !bk.s) { bk.s = 1; if (d < 25) G.audio.play('splash', .7); } if (tip < -1.6) { tip = 14; bk.s = 0; }
     // hop on at the top of a slide

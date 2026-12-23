@@ -46,17 +46,24 @@ export class Audio {
       case 'scream': T(700, 1500, .25, .28, 'sawtooth'); T(1500, 380, .8, .28, 'sawtooth', .22); T(1430, 350, .8, .2, 'square', .24); H(2500, 700, .9, .3, .1); break;
       case 'boo': T(240, 420, .5, .25, 'sine'); T(420, 170, 1, .25, 'sine', .45); break;
       case 'rattle': for (let i = 0; i < 12; i++) T(900 + Math.random() * 700, 700, .03, .16, 'square', i * .055); break;
+      case 'clack': T(1100 + Math.random() * 500, 500, .035, .2 * v, 'square'); T(800, 400, .03, .14 * v, 'square', .06); break;
       case 'creak': for (let i = 0; i < 16; i++) T(140 + i * 9 + Math.random() * 30, 130 + i * 9, .05, .09, 'sawtooth', i * .06); break;
       case 'growl': T(75, 48, 1.1, .5, 'sawtooth'); T(82, 40, 1.1, .4, 'square'); H(200, 90, 1, .5, 0, .8); break;
       case 'thump': T(60, 30, .22, .8 * v, 'sine'); break;
+      case 'zap': T(1500, 220, .16, .22 * v, 'square'); break;
+      case 'beam': T(620 + Math.random() * 40, 560, .13, .09, 'sawtooth'); break;
+      case 'jet': H(500, 900, .22, .12 * v, 0, .5); T(95, 110, .2, .1 * v, 'sawtooth'); break;
+      case 'pop': T(700, 120, .08, .4, 'square'); H(3000, 800, .07, .4); break;
+      case 'warp': T(180, 1600, .9, .22, 'sawtooth'); T(270, 2400, .9, .15, 'sine', .05); H(400, 4000, .9, .2, 0, .8); break;
+      case 'honk': T(330, 330, .3, .16, 'square'); T(415, 415, .3, .16, 'square'); break;
       case 'hiss': H(5000, 3500, .7, .25, 0, 2); break;
     }
   }
   // tiny tune player: funfair waltz, arena drums, haunted drone
   update(near) {
     if (!this.on) return; const c = this.c, dark = G.mode === 'dark';
-    this.sea.gain.value = dark ? .006 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
-    const mode = dark ? 'dark' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
+    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
+    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
     const vol = mode === 'fair' ? clamp(1.2 - near.funfair / 30, .05, 1) * .2 : mode === 'island' ? .08 : .14; this.music.gain.value += (vol - this.music.gain.value) * .05;
     if (mode !== this.cur) { this.cur = mode; this.step = 0; }
     while (this.next < c.currentTime + .15) {
@@ -67,6 +74,7 @@ export class Audio {
         const bar = Math.floor(s / 6) % 8, k = s % 6; if (k === 0) n(b[bar], .3, 'triangle', .8); if (k === 2 || k === 4) { n(b[bar] + 12, .12, 'square', .2); n(b[bar] + 16, .12, 'square', .2); } const m = tune[s % 48]; if (m) n(m, .24, 'square', .3); d = .17;
       } else if (mode === 'arena') { if ([0, 3, 6, 8, 11, 14].includes(s % 16)) n(s % 16 === 8 ? 38 : 33, .18, 'triangle', 1.2); if (s % 4 === 2) n(57, .05, 'square', .15); d = .15; }
       else if (mode === 'shop') { const ch = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]][Math.floor(s / 8) % 4]; n(ch[[0, 1, 2, 1][s % 4]] + 12, .2, 'triangle', .4); if (s % 4 === 0) n(ch[0] - 12, .4, 'sine', .6); d = .2; }
+      else if (mode === 'city') { const r = [45, 45, 50, 52][Math.floor(s / 16) % 4], k = s % 16; if ([0, 3, 6, 10, 12].includes(k)) n(r, .16, 'triangle', 1); if (k % 8 === 4) n(r + 24, .06, 'square', .25); if ([2, 5, 7, 11, 14].includes(k) && (s >> 4) % 2) n(r + 24 + [0, 3, 5, 7, 10][(s * 7) % 5], .14, 'square', .22); d = .15; }
       else if (mode === 'dark') { if (s % 8 === 0) { n(31, 2.6, 'sawtooth', .5); n(37, 2.6, 'sine', .6); } if (s % 8 === 5 && Math.random() < .7) n([79, 80, 85, 73][s % 4], 1.4, 'sine', .3); d = .4; }
       else { const sc = [60, 62, 64, 67, 69, 72, 74, 76]; if (Math.random() < .42) n(sc[Math.floor(Math.random() * 8)] + 0, .4, 'triangle', .5); if (s % 8 === 0) n([36, 41, 43, 36][Math.floor(s / 8) % 4] + 12, .8, 'sine', .8); if (Math.random() < .02) this.tone(1800 + Math.random() * 900, 2600, .12, .05, 'sine', at); d = .22; }
       this.next += d;

@@ -31,7 +31,7 @@ export function buildArena() {
   const drawCrowd = T => { seats.forEach((s, i) => { const b = Math.max(0, Math.sin(T * (3 + (i % 5) * .5) + i * 1.7)) * excite; o.position.set(s[0], s[1] + b * .45, s[2]); o.rotation.set(0, s[3], 0); o.updateMatrix(); crowd.setMatrixAt(i, o.matrix); }); crowd.instanceMatrix.needsUpdate = true; };
 
   // ---- the fight ----
-  const F = G.fight = { on: false, st: 'idle' }; F.where = () => p; let foe = null, bars = null; const c = Z.position, q = new THREE.Quaternion(), hq = [new THREE.Quaternion(), new THREE.Quaternion()], hand = [V(), V()], p = V(), fist = V(), aim = V(), from = V();
+  const F = G.fight = { on: false, st: 'idle' }; F.where = () => p; F.spots = () => F.on && ['move', 'wind', 'hit'].includes(F.st) ? F.sp : null; F.shot = d => { if (!F.spots()) return; F.hp -= d; F.stun = Math.max(F.stun, .12); F.lean = Math.max(F.lean, .4); drawBars(); if (F.hp <= 0) end(true); }; let foe = null, bars = null; const c = Z.position, q = new THREE.Quaternion(), hq = [new THREE.Quaternion(), new THREE.Quaternion()], hand = [V(), V()], p = V(), fist = V(), aim = V(), from = V();
   const nextUp = () => { const w = G.save.wins, k = Math.min(w, RIVALS.length - 1), r = { ...RIVALS[k] }; if (w >= RIVALS.length) { const e = w - RIVALS.length + 1; r.n = 'KING SILVERBACK ' + '★'.repeat(Math.min(e, 5)); r.hp += e * 25; r.dmg += e; } return r; };
   const showNext = () => { const r = nextUp(); board.set([{ t: 'NEXT FIGHTER', c: '#9fe4ff' }, { t: r.n, s: 1.7, c: '#ffd23f' }, { t: `Win £100   ·   Your wins: ${G.save.wins}`, c: '#7dff8a' }, { t: 'Punch his head! Raise your fists to block', s: .8 }]); }; G.refreshArena = showNext; showNext();
   const drawBars = () => { const f = F.r; bars.set([{ t: f.n, c: '#ffd23f', s: 1.2 }, { t: '█'.repeat(Math.ceil(clamp(F.hp / f.hp, 0, 1) * 14)) || ' ', c: '#ff4d4d' }, { t: 'YOU ' + Math.max(0, Math.ceil(G.player.hp)), c: '#7dff8a', s: .9 }], 'rgba(10,8,20,.72)'); };
@@ -84,7 +84,7 @@ export function buildArena() {
       else { const b = P.head.clone(); b.y -= .32; if (fist.distanceTo(P.head) < .27 || fist.distanceTo(b) < .3) { F.done = true; const w = wearOf(G.save.outfit); P.vel.x += -ux * -1.2; P.vel.z += -uz * -1.2; hurtMe(r.dmg * (.85 + Math.random() * .3) * (w?.armour || 1)); if (F.st === 'won') return; } }
     }
     // your punch lands?
-    const tum = V(head.x, head.y - .33 * s, head.z);
+    const tum = V(head.x, head.y - .33 * s, head.z); F.sp = [[head, .22 * s], [tum, .27 * s]];
     if (live) for (const h of P.hands) {
       if (F.hitT[h.i] > 0) { F.hitT[h.i] -= dt; continue; } if (!h.active) continue; const sp = P.vr ? h.speed : (P.punchT[h.i] > .06 && P.punchT[h.i] < .2 ? 3.6 : 0); if (sp < 1.5) continue;
       const a = h.pos.distanceTo(head) < .13 + .19 * s, b = h.pos.distanceTo(tum) < .12 + .24 * s; if (!a && !b) continue; const tow = -(h.wv.x * ux + h.wv.z * uz); if (P.vr && tow < sp * .15 && Math.abs(h.wv.y) < sp * .7) continue; // pulling back, not punching
@@ -95,7 +95,7 @@ export function buildArena() {
   });
 }
 // very simple monkeys for the stands, about 200 triangles each
-function lowCrowd() {
+export function lowCrowd() {
   const B = new Builder(new THREE.Group()), fa = 0xffdcb8, h = 1; B.sph(.2, 0xffffff, 0, .62, 0, { smooth: true, j: 0 }); B.sph(.13, fa, 0, .59, -.1, { j: 0, s: [1.1, .95, .8] }); for (const x of [-1, 1]) { B.sph(.07, 0xffffff, x * .2, .65, 0, { d: 0, j: 0 }); B.sph(.028, 0x120b08, x * .06, .66, -.19, { d: 0, j: 0 }); B.beam(V(x * .16, .38, 0), V(x * .4, .82, -.1), .045, 0xffffff, { seg: 5, j: 0 }); } B.sph(.2, 0xffffff, 0, .25, 0, { s: [1, 1.3, .9], j: 0 });
   B.build(); return B.zone.children[0].geometry;
 }
