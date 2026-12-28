@@ -1,14 +1,31 @@
-// The fighting arena: a pit, a noisy crowd and eight rival monkeys who get tougher each time.
+// The fighting arena: a pit, a noisy crowd and sixteen rival monkeys who get tougher each time.
 import * as THREE from 'three';
 import { G, V, H0, M, Builder, zone, sign, put, button, toLocal, toWorld, clamp, lerp, burst, rnd } from './core.js';
 import { Monkey, wearOf } from './monkey.js';
 
+// Fought in this order. hp = health, dmg = punch strength, wind = warning before a punch, gap = rest between punches, sp = speed, s = size
+// side = how much he dances around you, combo = quick extra punches in a row. The order can be changed freely: beaten rivals are remembered by name
 const RIVALS = [
-  { n: 'Bongo', fur: 0xd98a3d, hp: 55, dmg: 5, wind: .85, gap: 2.1, sp: 1.7, s: .95 }, { n: 'Mango Mike', fur: 0xf2a51f, wear: 'footy', hp: 80, dmg: 8, wind: .68, gap: 1.5, sp: 2, s: 1 },
-  { n: 'Cheeky Chan', fur: 0x9a9a9a, wear: 'ninja', hp: 90, dmg: 9, wind: .5, gap: 1.2, sp: 2.8, s: .95 }, { n: 'Captain Coconut', fur: 0x7a4a25, wear: 'pirate', hp: 115, dmg: 10, wind: .58, gap: 1.25, sp: 2.3, s: 1.08 },
-  { n: 'Merlin Munch', fur: 0x8a63d2, wear: 'wizard', hp: 130, dmg: 11, wind: .5, gap: 1.1, sp: 2.5, s: 1.05 }, { n: 'Ice Cube', fur: 0xe8f3ff, hp: 160, dmg: 13, wind: .52, gap: 1.05, sp: 2.4, s: 1.25 },
-  { n: 'Rusty', fur: 0xffffff, wear: 'tin', hp: 185, dmg: 14, wind: .45, gap: 1, sp: 2.7, s: 1.15 }, { n: 'KING SILVERBACK', fur: 0x55565e, wear: 'king', hp: 230, dmg: 16, wind: .42, gap: .9, sp: 2.8, s: 1.4 },
+  { n: 'Bongo', fur: 0xd98a3d, hp: 55, dmg: 5, wind: .85, gap: 2.1, sp: 1.7, s: .95 },
+  { n: 'Disco Dizzy', fur: 0x9a6a3a, wear: 'disco', hp: 65, dmg: 6, wind: .78, gap: 1.8, sp: 2.2, s: .95, side: 2.6 },
+  { n: 'Mango Mike', fur: 0xf2a51f, wear: 'footy', hp: 80, dmg: 8, wind: .68, gap: 1.5, sp: 2, s: 1 },
+  { n: 'Cheeky Chan', fur: 0x9a9a9a, wear: 'ninja', hp: 90, dmg: 9, wind: .5, gap: 1.2, sp: 2.8, s: .95 },
+  { n: 'Chomp', fur: 0x7a4a25, wear: 'dino', hp: 105, dmg: 9, wind: .6, gap: 1.35, sp: 2.4, s: 1.1 },
+  { n: 'Captain Coconut', fur: 0x7a4a25, wear: 'pirate', hp: 115, dmg: 10, wind: .58, gap: 1.25, sp: 2.3, s: 1.08 },
+  { n: 'Bandage Bob', fur: 0xe6dcc0, wear: 'mummy', hp: 125, dmg: 15, wind: .85, gap: 1.5, sp: 1.4, s: 1.2 },
+  { n: 'Merlin Munch', fur: 0x8a63d2, wear: 'wizard', hp: 130, dmg: 11, wind: .5, gap: 1.1, sp: 2.5, s: 1.05 },
+  { n: 'Count Bananula', fur: 0xb9b4c6, wear: 'vampire', hp: 145, dmg: 10, wind: .5, gap: 1.5, sp: 2.7, s: 1.05, combo: 1 },
+  { n: 'Ice Cube', fur: 0xe8f3ff, hp: 160, dmg: 13, wind: .52, gap: 1.05, sp: 2.4, s: 1.25 },
+  { n: 'El Mono Loco', fur: 0x7a4a25, wear: 'lucha', hp: 170, dmg: 10, wind: .5, gap: 1.7, sp: 2.7, s: 1.15, combo: 2 },
+  { n: 'Rusty', fur: 0xffffff, wear: 'tin', hp: 185, dmg: 14, wind: .45, gap: 1, sp: 2.7, s: 1.15 },
+  { n: 'Zog from Space', fur: 0x9dff57, wear: 'alien', hp: 190, dmg: 13, wind: .45, gap: 1.1, sp: 3, s: 1, side: 2.4 },
+  { n: 'Sir Bananalot', fur: 0x9a6a3a, wear: 'knight', hp: 215, dmg: 17, wind: .62, gap: 1.1, sp: 2, s: 1.2 },
+  { n: 'Lava Lenny', fur: 0x3a2622, wear: 'lava', hp: 220, dmg: 12, wind: .45, gap: 1.2, sp: 2.6, s: 1.3, combo: 1 },
+  { n: 'KING SILVERBACK', fur: 0x55565e, wear: 'king', hp: 230, dmg: 16, wind: .42, gap: .9, sp: 2.8, s: 1.4 },
 ];
+// saves from before the line-up grew only counted wins, in this order
+const FIRST = ['Bongo', 'Mango Mike', 'Cheeky Chan', 'Captain Coconut', 'Merlin Munch', 'Ice Cube', 'Rusty', 'KING SILVERBACK'];
+const beaten = () => G.save.beat ||= FIRST.slice(0, G.save.wins);
 const R = 8, X = V(1, 0, 0), UP = V(0, 1, 0);
 export function buildArena() {
   const Z = zone('arena', 0, 38), B = new Builder(Z), seats = [];
@@ -32,16 +49,16 @@ export function buildArena() {
 
   // ---- the fight ----
   const F = G.fight = { on: false, st: 'idle' }; F.where = () => p; F.spots = () => F.on && ['move', 'wind', 'hit'].includes(F.st) ? F.sp : null; F.shot = d => { if (!F.spots()) return; F.hp -= d; F.stun = Math.max(F.stun, .12); F.lean = Math.max(F.lean, .4); drawBars(); if (F.hp <= 0) end(true); }; let foe = null, bars = null; const c = Z.position, q = new THREE.Quaternion(), hq = [new THREE.Quaternion(), new THREE.Quaternion()], hand = [V(), V()], p = V(), fist = V(), aim = V(), from = V();
-  const nextUp = () => { const w = G.save.wins, k = Math.min(w, RIVALS.length - 1), r = { ...RIVALS[k] }; if (w >= RIVALS.length) { const e = w - RIVALS.length + 1; r.n = 'KING SILVERBACK ' + '★'.repeat(Math.min(e, 5)); r.hp += e * 25; r.dmg += e; } return r; };
-  const showNext = () => { const r = nextUp(); board.set([{ t: 'NEXT FIGHTER', c: '#9fe4ff' }, { t: r.n, s: 1.7, c: '#ffd23f' }, { t: `Win £100   ·   Your wins: ${G.save.wins}`, c: '#7dff8a' }, { t: 'Punch his head! Raise your fists to block', s: .8 }]); }; G.refreshArena = showNext; showNext();
+  const nextUp = () => { const done = beaten(), next = RIVALS.find(v => !done.includes(v.n)), r = { ...(next || RIVALS[RIVALS.length - 1]) }; r.id = r.n; if (!next) { const e = Math.max(1, G.save.wins - RIVALS.length + 1); r.n = 'KING SILVERBACK ' + '★'.repeat(Math.min(e, 5)); r.hp += e * 25; r.dmg += e; } return r; };
+  const showNext = () => { const r = nextUp(); board.set([{ t: 'NEXT FIGHTER', c: '#9fe4ff' }, { t: r.n, s: 1.7, c: '#ffd23f' }, { t: `Win £100   ·   Beaten: ${beaten().length} of ${RIVALS.length}`, c: '#7dff8a' }, { t: 'Punch his head! Raise your fists to block', s: .8 }]); }; G.refreshArena = showNext; showNext();
   const drawBars = () => { const f = F.r; bars.set([{ t: f.n, c: '#ffd23f', s: 1.2 }, { t: '█'.repeat(Math.ceil(clamp(F.hp / f.hp, 0, 1) * 14)) || ' ', c: '#ff4d4d' }, { t: 'YOU ' + Math.max(0, Math.ceil(G.player.hp)), c: '#7dff8a', s: .9 }], 'rgba(10,8,20,.72)'); };
   function start() {
-    if (F.on) return; const r = F.r = nextUp(), w = r.wear && wearOf(r.wear); Object.assign(F, { on: true, st: 'count', t: 3.2, n: 4, hp: r.hp, side: 1, cool: 1, hitT: [0, 0], blk: 0, arm: 1, phase: 0, lean: 0 }); G.player.hp = 100; G.onMoney?.();
+    if (F.on) return; const r = F.r = nextUp(), w = r.wear && wearOf(r.wear); Object.assign(F, { on: true, st: 'count', t: 3.2, n: 4, hp: r.hp, side: 1, cool: 1, combo: 0, hitT: [0, 0], blk: 0, arm: 1, phase: 0, lean: 0 }); G.player.hp = 100; G.onMoney?.();
     foe = new Monkey(G.scene, r.fur, w, { s: r.s }); p.set(0, 0, -4).applyMatrix4(Z.matrixWorld); F.y = 0; go.on = false; go.mesh.visible = gs.visible = false; bars ||= sign(1.1, .5, ['...'], { px: 384, alpha: true, bg: 'rgba(10,8,20,.72)', fog: false }); if (!bars.parent) G.scene.add(bars); bars.visible = true; drawBars(); excite = .6; G.audio.play('ook'); board.set([{ t: 'FIGHT!', s: 2, c: '#ff4d4d' }, r.n]);
   }
   function end(win) {
     F.st = win ? 'ko' : 'won'; F.t = win ? 4.5 : 3; excite = 1; G.audio.play('bell'); G.audio.play('cheer');
-    if (win) { G.save.wins++; G.earn(100); G.audio.play('win'); G.toast(`YOU WIN! +£100\n${F.r.n} is knocked out`, 5); burst(p.clone().add(V(0, 1.4, 0)), 90, [0xffd23f, 0xff5c8a, 0x5ad1ff, 0x7dff8a], 4, 1.8); }
+    if (win) { const done = beaten(); if (!done.includes(F.r.id)) done.push(F.r.id); G.save.wins++; G.earn(100); G.audio.play('win'); G.toast(`YOU WIN! +£100\n${F.r.n} is knocked out`, 5); burst(p.clone().add(V(0, 1.4, 0)), 90, [0xffd23f, 0xff5c8a, 0x5ad1ff, 0x7dff8a], 4, 1.8); }
     else { G.save.losses++; G.store(); G.audio.play('lose'); G.toast(`KNOCKED OUT!\nNo prize this time. Fighting is free, so try again!`, 5); }
   }
   function clear() { F.on = false; F.st = 'idle'; if (foe) { G.scene.remove(foe.g); foe = null; } bars.visible = false; go.on = true; go.mesh.visible = gs.visible = true; excite = .25; G.player.hp = 100; G.onMoney?.(); showNext(); }
@@ -57,10 +74,10 @@ export function buildArena() {
     const dx = P.head.x - p.x, dz = P.head.z - p.z, dist = Math.hypot(dx, dz) || .01, ux = dx / dist, uz = dz / dist, yaw = Math.atan2(-ux, -uz), want = .98 + (s - 1) * .4;
     F.phase += dt * r.sp * 3.2; F.stun = Math.max(0, (F.stun || 0) - dt); F.lean = lerp(F.lean, 0, 1 - Math.exp(-6 * dt)); let mv = 0;
     if (F.st === 'move') {
-      F.cool -= dt; mv = clamp((dist - want) * 3, -1, 1) * r.sp * (F.stun > 0 ? .15 : 1); if (Math.random() < dt * .5) F.side *= -1; const sd = dist < 2.4 ? F.side * r.sp * .32 : 0; p.x += (ux * mv - uz * sd) * dt; p.z += (uz * mv + ux * sd) * dt;
-      if (F.cool <= 0 && dist < want + .35 && F.stun <= 0) { F.st = 'wind'; F.t = r.wind * (.8 + Math.random() * .4); F.tt = F.t; F.arm ^= 1; F.low = Math.random() < .25; }
-    } else if (F.st === 'wind') { F.t -= dt; if (F.stun > 0) { F.st = 'move'; F.cool = .5; } else if (F.t <= 0) { F.st = 'hit'; F.t = .17; F.done = false; aim.copy(P.head); if (F.low) aim.y -= .3; from.copy(hand[F.arm]); G.audio.play('swing'); } }
-    else if (F.st === 'hit') { F.t -= dt; if (F.t <= -.14) { F.st = 'move'; F.cool = r.gap * (.7 + Math.random() * .7); } }
+      F.cool -= dt; mv = clamp((dist - want) * 3, -1, 1) * r.sp * (F.stun > 0 ? .15 : 1); if (Math.random() < dt * .5) F.side *= -1; const sd = dist < 2.4 ? F.side * r.sp * .32 * (r.side || 1) : 0; p.x += (ux * mv - uz * sd) * dt; p.z += (uz * mv + ux * sd) * dt;
+      if (F.cool <= 0 && dist < want + .35 && F.stun <= 0) { F.st = 'wind'; F.t = r.wind * (.8 + Math.random() * .4); if (F.combo > 0) F.t = Math.max(.3, F.t * .6); F.tt = F.t; F.arm ^= 1; F.low = Math.random() < .25; }
+    } else if (F.st === 'wind') { F.t -= dt; if (F.stun > 0) { F.st = 'move'; F.cool = .5; F.combo = 0; } else if (F.t <= 0) { F.st = 'hit'; F.t = .17; F.done = false; aim.copy(P.head); if (F.low) aim.y -= .3; from.copy(hand[F.arm]); G.audio.play('swing'); } }
+    else if (F.st === 'hit') { F.t -= dt; if (F.t <= -.14) { F.st = 'move'; F.combo = F.combo > 0 ? F.combo - 1 : r.combo || 0; F.cool = F.combo > 0 ? .1 : r.gap * (.7 + Math.random() * .7); } }
     if (dist < .62 && live) { p.x -= ux * (.62 - dist); p.z -= uz * (.62 - dist); }
     const ox = p.x - c.x, oz = p.z - c.z, or = Math.hypot(ox, oz); if (or > R - .5) { p.x = c.x + ox * (R - .5) / or; p.z = c.z + oz * (R - .5) / or; }
     // pose
