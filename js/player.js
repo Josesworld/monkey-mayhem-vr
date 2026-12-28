@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, V, clamp, resolve, groundY, buttons, pressButton, clearLine, burst } from './core.js';
 import { Monkey, furOf, wearOf } from './monkey.js';
+import { WEAPONS } from './weapons.js';
 
 const HR = .075, HEAD_R = .16, BODY_R = .2, BODY_Y = -.33, ARM = 1.05, GRAV = 9.8, PUSH = 1.25, MAXV = 7.8, FAST = 1.3, /* FAST: 1.3 = 30% quicker running and swimming */ UP = V(0, 1, 0);
 const _a = V(), _b = V(), _n = V(), _q = new THREE.Quaternion(), _h = V();
@@ -45,7 +46,7 @@ export class Player {
     this.headL.set(0, 0, 0); this.headQ.setFromAxisAngle(_a.set(1, 0, 0), this.pitch); this.cam.position.copy(this.headL); this.cam.quaternion.copy(this.headQ); this.back = !!this.keys.KeyB;
     for (const h of this.hands) { const s = h.i ? 1 : -1, t = this.punchT[h.i]; if (t > 0) this.punchT[h.i] = Math.max(0, t - dt); const k = t > 0 ? Math.sin((1 - t / .28) * Math.PI) : 0; h.active = true; h.local.set(s * (.26 - k * .22), -.24 + k * .17, -.38 - k * .42).applyQuaternion(this.headQ); h.lq.copy(this.headQ); h.grip = false; }
   }
-  punch() { this.lastPunch ^= 1; if (this.punchT[this.lastPunch] <= 0) { this.punchT[this.lastPunch] = .28; G.audio.play('swing'); } }
+  punch() { this.lastPunch = this.tip ? 1 : this.lastPunch ^ 1; if (this.punchT[this.lastPunch] <= 0) { this.punchT[this.lastPunch] = .28; G.audio.play('swing'); } }
 
   // slide the body through the world, stopping at walls; returns what stopped it
   move(d) {
@@ -79,7 +80,7 @@ export class Player {
     this.body.arm.forEach((a, i) => { a.up.visible = a.fo.visible = a.ha.visible = hs[i].active; });
   }
   click() { // PC only
-    const h = { target: this.head, q: _q.setFromAxisAngle(UP, this.yaw).multiply(this.headQ).clone() }; const b = this.aimAt(h); if (b) pressButton(b); else if (G.save.outfit === 'hero') G.shoot(); else this.punch();
+    const h = { target: this.head, q: _q.setFromAxisAngle(UP, this.yaw).multiply(this.headQ).clone() }; const b = this.aimAt(h); if (b) pressButton(b); else if (WEAPONS[G.weapon()]?.gun && !(this.tip && G.fight.close)) G.shoot(); else this.punch();
   }
 
   get canFly() { return !!wearOf(G.save.outfit)?.robot && !G.fight?.on; }

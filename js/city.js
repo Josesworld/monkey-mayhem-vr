@@ -18,7 +18,7 @@ export function machine(B, z, x, y, zz, ry, label, go) {
   const [sx, sz] = f(0, .05); put(z, sign(2.3, .75, ['TELEPORTER', { t: label + ' - FREE', c: '#7dff8a' }], { px: 448, bg: '#1a2433', color: '#37e6ff', double: true }), sx, y + 3.5, sz, ry); const [bx, bz] = f(0, 1.75); return button(z, B, bx, bz, 0x37e6ff, go, { y });
 }
 // change clothes at home
-function nextWear(kind) { const s = G.save, l = kind === 'color' ? COLORS.map(c => c[0]).filter(c => s.owned.includes(c)) : [null, ...WEAR.map(w => w.id).filter(w => s.owned.includes(w))]; if (l.length < 2) return G.toast('Nothing else to wear yet\nVisit the Mega Mart on the island', 3); s[kind] = l[(l.indexOf(s[kind]) + 1) % l.length]; G.store(); G.player.dress(); G.refreshShop(); const w = WEAR.find(k => k.id === s.outfit); G.toast(kind === 'color' ? COLORS.find(c => c[0] === s.color)[1] : w ? w.name + tip(w) : 'No outfit', 3); }
+function nextWear(kind) { const s = G.save, l = kind === 'color' ? COLORS.map(c => c[0]).filter(c => s.owned.includes(c)) : [null, ...WEAR.map(w => w.id).filter(w => s.owned.includes(w))]; if (l.length < 2) return G.toast('Nothing else to wear yet\nVisit the Mega Mart on the island', 3); s[kind] = l[(l.indexOf(s[kind]) + 1) % l.length]; if (kind === 'outfit') { s.weapon = null; G.refreshHut(); } G.store(); G.player.dress(); G.refreshShop(); const w = WEAR.find(k => k.id === s.outfit); G.toast(kind === 'color' ? COLORS.find(c => c[0] === s.color)[1] : w ? w.name + tip(w) : 'No outfit', 3); }
 
 export function buildCity() {
   const Z = zone('city', 0, 1400), B = new Builder(Z), E = 56, R = 18, W = 9; Z.visible = false; const LIM = V();

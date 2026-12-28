@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { G, V, M, Builder, zone, sign, put, button, toLocal, burst } from './core.js';
 import { COLORS, COLOR_PRICE, OUTFITS, ROBOTS, Monkey, frozen, furOf, wearOf } from './monkey.js';
+import { WEAPONS, weaponTip } from './weapons.js';
 
-export const tip = w => w.robot ? '\nHold a TRIGGER to fly where you point' : w.id === 'hero' ? '\nRIGHT trigger: blaster. LEFT trigger: beam' : '';
+export const tip = w => w.robot ? `\nHold a TRIGGER to fly. In the arena it fires your ${WEAPONS[w.weapon].name}` : w.id === 'hero' ? '\nRIGHT trigger: blaster. LEFT trigger: beam' : w.weapon ? `\n${WEAPONS[w.weapon].name}: ${weaponTip(WEAPONS[w.weapon])}` : '';
 export function buildShop() {
   const Z = zone('shop', 72, 42), B = new Builder(Z), W = 20, D = 14, H = 13, I = new THREE.Group(); Z.add(I); Z.inside = I; const wall = 0xf3e7d0;
   // the giant building
@@ -30,10 +31,10 @@ export function buildShop() {
       const s = G.save, own = s.owned.includes(info.id), slot = info.kind === 'color' ? 'color' : 'outfit'; const pos = V(0, 1.4, -1).applyMatrix4(g.matrixWorld);
       if (own) { if (s[slot] === info.id && slot === 'outfit') { s.outfit = null; G.toast(`Took off: ${info.name}`); } else { s[slot] = info.id; G.toast(`Now wearing: ${info.name}` + tip(info), 4); } G.store(); }
       else { if (!G.pay(info.price, info.name)) return; s.owned.push(info.id); s[slot] = info.id; G.store(); G.toast(`Bought ${info.name}!` + (tip(info) || '\nCheck the mirror'), 5); G.audio.play('win'); burst(pos, 50, [0xffd23f, 0xff5c8a, 0x5ad1ff], 3, 1.2); }
-      G.player.dress(); me.look(furOf(s.color), wearOf(s.outfit)); refresh();
+      if (slot === 'outfit') s.weapon = null; G.store(); G.refreshHut(); G.player.dress(); me.look(furOf(s.color), wearOf(s.outfit)); refresh();
     };
     const bt = button(g, b, 0, .32, info.col || 0x35c759, buy); bt.zone = { get visible() { return Z.visible && I.visible; } }; b.build();
-    all.push({ draw: () => { const s = G.save, own = s.owned.includes(info.id), on = s.color === info.id || s.outfit === info.id; lab.set([{ t: info.name, s: 1.2 }, on ? { t: info.kind === 'color' ? 'THIS IS YOU' : 'WEARING', c: '#7dff8a' } : own ? { t: 'OWNED - tap to wear', c: '#9fe4ff' } : { t: `£${info.price}`, c: '#ffd23f', s: 1.3 }, ...(info.perk ? [{ t: info.perk, c: '#ff9f43', s: .8 }] : [])], on ? '#174a22' : '#2b1a10'); } });
+    all.push({ draw: () => { const s = G.save, own = s.owned.includes(info.id), on = s.color === info.id || s.outfit === info.id; lab.set([{ t: info.name, s: 1.2 }, on ? { t: info.kind === 'color' ? 'THIS IS YOU' : 'WEARING', c: '#7dff8a' } : own ? { t: 'OWNED - tap to wear', c: '#9fe4ff' } : { t: `£${info.price}`, c: '#ffd23f', s: 1.3 }, ...(info.perk ? [{ t: info.perk, c: '#ff9f43', s: .8 }] : []), ...(info.weapon && info.id !== 'hero' ? [{ t: '+ ' + WEAPONS[info.weapon].name, c: '#ffb3d9', s: .8 }] : [])], on ? '#174a22' : '#2b1a10'); } });
   };
   COLORS.forEach(([id, name, hex], i) => { const z = 9.6 - i * 1.72; if (z < -8) return; B.cyl(.62, .62, 1.3, 0xd5dbe2, -18.4, .75, z, { seg: 16 }); B.cyl(.55, .55, .06, hex, -18.4, 1.42, z, { c: false, j: 0, seg: 16 }); B.cyl(.63, .63, .5, hex, -18.4, .75, z, { c: false, j: 0, seg: 16 }); B.sph(.5, hex, -19.6, 3 + (i % 2) * .7, z, { s: [.12, 1.3, 1.2], j: 0 }); item(-16.9, z, .1, Math.PI / 2, { id, kind: 'color', name, price: id === 'brown' ? 0 : COLOR_PRICE, col: hex }); });
   OUTFITS.forEach((w, i) => { const s = i % 2 ? 1 : -1, x = s * (i % 4 < 2 ? 6.4 : 10.6), z = i < 4 ? 5.6 : -.6; B.cyl(1, 1.15, .5, 0x7d34c9, x, .35, z - 1.5, { seg: 18 }); const g = frozen(0x9a6a3a, w, false, 2); g.rotateY(Math.PI); g.translate(x, .6, z - 1.5); BI.raw(g); item(x, z, .1, 0, { ...w, kind: 'wear', noPole: true, sy: .9, sz: -.32 }); });

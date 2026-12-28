@@ -2,26 +2,28 @@
 import * as THREE from 'three';
 import { G, V, H0, M, Builder, zone, sign, put, button, toLocal, toWorld, clamp, lerp, burst, rnd } from './core.js';
 import { Monkey, wearOf } from './monkey.js';
+import { WEAPONS, weaponMesh, rivalShot, clearShots, segD } from './weapons.js';
 
 // Fought in this order. hp = health, dmg = punch strength, wind = warning before a punch, gap = rest between punches, sp = speed, s = size
+// weapon = what he fights with (see weapons.js)
 // side = how much he dances around you, combo = quick extra punches in a row. The order can be changed freely: beaten rivals are remembered by name
 const RIVALS = [
-  { n: 'Bongo', fur: 0xd98a3d, hp: 55, dmg: 5, wind: .85, gap: 2.1, sp: 1.7, s: .95 },
-  { n: 'Disco Dizzy', fur: 0x9a6a3a, wear: 'disco', hp: 65, dmg: 6, wind: .78, gap: 1.8, sp: 2.2, s: .95, side: 2.6 },
-  { n: 'Mango Mike', fur: 0xf2a51f, wear: 'footy', hp: 80, dmg: 8, wind: .68, gap: 1.5, sp: 2, s: 1 },
-  { n: 'Cheeky Chan', fur: 0x9a9a9a, wear: 'ninja', hp: 90, dmg: 9, wind: .5, gap: 1.2, sp: 2.8, s: .95 },
-  { n: 'Chomp', fur: 0x7a4a25, wear: 'dino', hp: 105, dmg: 9, wind: .6, gap: 1.35, sp: 2.4, s: 1.1 },
-  { n: 'Captain Coconut', fur: 0x7a4a25, wear: 'pirate', hp: 115, dmg: 10, wind: .58, gap: 1.25, sp: 2.3, s: 1.08 },
-  { n: 'Bandage Bob', fur: 0xe6dcc0, wear: 'mummy', hp: 125, dmg: 15, wind: .85, gap: 1.5, sp: 1.4, s: 1.2 },
-  { n: 'Merlin Munch', fur: 0x8a63d2, wear: 'wizard', hp: 130, dmg: 11, wind: .5, gap: 1.1, sp: 2.5, s: 1.05 },
-  { n: 'Count Bananula', fur: 0xb9b4c6, wear: 'vampire', hp: 145, dmg: 10, wind: .5, gap: 1.5, sp: 2.7, s: 1.05, combo: 1 },
-  { n: 'Ice Cube', fur: 0xe8f3ff, hp: 160, dmg: 13, wind: .52, gap: 1.05, sp: 2.4, s: 1.25 },
-  { n: 'El Mono Loco', fur: 0x7a4a25, wear: 'lucha', hp: 170, dmg: 10, wind: .5, gap: 1.7, sp: 2.7, s: 1.15, combo: 2 },
-  { n: 'Rusty', fur: 0xffffff, wear: 'tin', hp: 185, dmg: 14, wind: .45, gap: 1, sp: 2.7, s: 1.15 },
-  { n: 'Zog from Space', fur: 0x9dff57, wear: 'alien', hp: 190, dmg: 13, wind: .45, gap: 1.1, sp: 3, s: 1, side: 2.4 },
-  { n: 'Sir Bananalot', fur: 0x9a6a3a, wear: 'knight', hp: 215, dmg: 17, wind: .62, gap: 1.1, sp: 2, s: 1.2 },
-  { n: 'Lava Lenny', fur: 0x3a2622, wear: 'lava', hp: 220, dmg: 12, wind: .45, gap: 1.2, sp: 2.6, s: 1.3, combo: 1 },
-  { n: 'KING SILVERBACK', fur: 0x55565e, wear: 'king', hp: 230, dmg: 16, wind: .42, gap: .9, sp: 2.8, s: 1.4 },
+  { n: 'Bongo', weapon: 'stick', fur: 0xd98a3d, hp: 55, dmg: 5, wind: .85, gap: 2.1, sp: 1.7, s: .95 },
+  { n: 'Disco Dizzy', weapon: 'records', fur: 0x9a6a3a, wear: 'disco', hp: 65, dmg: 6, wind: .78, gap: 1.8, sp: 2.2, s: .95, side: 2.6 },
+  { n: 'Mango Mike', weapon: 'footy', fur: 0xf2a51f, wear: 'footy', hp: 80, dmg: 8, wind: .68, gap: 1.5, sp: 2, s: 1 },
+  { n: 'Cheeky Chan', weapon: 'stars', fur: 0x9a9a9a, wear: 'ninja', hp: 90, dmg: 9, wind: .5, gap: 1.2, sp: 2.8, s: .95 },
+  { n: 'Chomp', weapon: 'bone', fur: 0x7a4a25, wear: 'dino', hp: 105, dmg: 9, wind: .6, gap: 1.35, sp: 2.4, s: 1.1 },
+  { n: 'Captain Coconut', weapon: 'cannon', fur: 0x7a4a25, wear: 'pirate', hp: 115, dmg: 10, wind: .58, gap: 1.25, sp: 2.3, s: 1.08 },
+  { n: 'Bandage Bob', weapon: 'looroll', fur: 0xe6dcc0, wear: 'mummy', hp: 125, dmg: 15, wind: .85, gap: 1.5, sp: 1.4, s: 1.2 },
+  { n: 'Merlin Munch', weapon: 'wand', fur: 0x8a63d2, wear: 'wizard', hp: 130, dmg: 11, wind: .5, gap: 1.1, sp: 2.5, s: 1.05 },
+  { n: 'Count Bananula', weapon: 'bats', fur: 0xb9b4c6, wear: 'vampire', hp: 145, dmg: 10, wind: .5, gap: 1.5, sp: 2.7, s: 1.05, combo: 1 },
+  { n: 'Ice Cube', weapon: 'snow', fur: 0xe8f3ff, hp: 160, dmg: 13, wind: .52, gap: 1.05, sp: 2.4, s: 1.25 },
+  { n: 'El Mono Loco', weapon: 'hammer', fur: 0x7a4a25, wear: 'lucha', hp: 170, dmg: 10, wind: .5, gap: 1.7, sp: 2.7, s: 1.15, combo: 2 },
+  { n: 'Rusty', weapon: 'bolt', fur: 0xffffff, wear: 'tin', hp: 185, dmg: 14, wind: .45, gap: 1, sp: 2.7, s: 1.15 },
+  { n: 'Zog from Space', weapon: 'ray', fur: 0x9dff57, wear: 'alien', hp: 190, dmg: 13, wind: .45, gap: 1.1, sp: 3, s: 1, side: 2.4 },
+  { n: 'Sir Bananalot', weapon: 'sword', fur: 0x9a6a3a, wear: 'knight', hp: 215, dmg: 17, wind: .62, gap: 1.1, sp: 2, s: 1.2 },
+  { n: 'Lava Lenny', weapon: 'fire', fur: 0x3a2622, wear: 'lava', hp: 220, dmg: 12, wind: .45, gap: 1.2, sp: 2.6, s: 1.3, combo: 1 },
+  { n: 'KING SILVERBACK', weapon: 'sceptre', fur: 0x55565e, wear: 'king', hp: 230, dmg: 16, wind: .42, gap: .9, sp: 2.8, s: 1.4 },
 ];
 // saves from before the line-up grew only counted wins, in this order
 const FIRST = ['Bongo', 'Mango Mike', 'Cheeky Chan', 'Captain Coconut', 'Merlin Munch', 'Ice Cube', 'Rusty', 'KING SILVERBACK'];
@@ -48,20 +50,27 @@ export function buildArena() {
   const drawCrowd = T => { seats.forEach((s, i) => { const b = Math.max(0, Math.sin(T * (3 + (i % 5) * .5) + i * 1.7)) * excite; o.position.set(s[0], s[1] + b * .45, s[2]); o.rotation.set(0, s[3], 0); o.updateMatrix(); crowd.setMatrixAt(i, o.matrix); }); crowd.instanceMatrix.needsUpdate = true; };
 
   // ---- the fight ----
-  const F = G.fight = { on: false, st: 'idle' }; F.where = () => p; F.spots = () => F.on && ['move', 'wind', 'hit'].includes(F.st) ? F.sp : null; F.shot = d => { if (!F.spots()) return; F.hp -= d; F.stun = Math.max(F.stun, .12); F.lean = Math.max(F.lean, .4); drawBars(); if (F.hp <= 0) end(true); }; let foe = null, bars = null; const c = Z.position, q = new THREE.Quaternion(), hq = [new THREE.Quaternion(), new THREE.Quaternion()], hand = [V(), V()], p = V(), fist = V(), aim = V(), from = V();
+  const F = G.fight = { on: false, st: 'idle' }; F.where = () => p; F.spots = () => F.on && ['move', 'aim', 'wind', 'hit'].includes(F.st) ? F.sp : null; F.shot = d => { if (!F.spots()) return; F.hp -= d; if (d >= 6) F.stun = Math.max(F.stun, .25); F.lean = Math.max(F.lean, d >= 6 ? .8 : .3); drawBars(); if (F.hp <= 0) end(true); }; let foe = null, bars = null; const c = Z.position, q = new THREE.Quaternion(), hq = [new THREE.Quaternion(), new THREE.Quaternion()], hand = [V(), V()], p = V(), fist = V(), aim = V(), from = V();
   const nextUp = () => { const done = beaten(), next = RIVALS.find(v => !done.includes(v.n)), r = { ...(next || RIVALS[RIVALS.length - 1]) }; r.id = r.n; if (!next) { const e = Math.max(1, G.save.wins - RIVALS.length + 1); r.n = 'KING SILVERBACK ' + '★'.repeat(Math.min(e, 5)); r.hp += e * 25; r.dmg += e; } return r; };
-  const showNext = () => { const r = nextUp(); board.set([{ t: 'NEXT FIGHTER', c: '#9fe4ff' }, { t: r.n, s: 1.7, c: '#ffd23f' }, { t: `Win £100   ·   Beaten: ${beaten().length} of ${RIVALS.length}`, c: '#7dff8a' }, { t: 'Punch his head! Raise your fists to block', s: .8 }]); }; G.refreshArena = showNext; showNext();
+  const showNext = () => { const r = nextUp(); board.set([{ t: 'NEXT FIGHTER', c: '#9fe4ff' }, { t: r.n, s: 1.7, c: '#ffd23f' }, { t: 'Weapon: ' + WEAPONS[r.weapon].name, c: '#ff9f43' }, { t: `Win £100   ·   Beaten: ${beaten().length} of ${RIVALS.length}`, c: '#7dff8a' }, { t: 'Raise your fists to block, and dodge the shots!', s: .8 }]); }; G.refreshArena = showNext; showNext();
   const drawBars = () => { const f = F.r; bars.set([{ t: f.n, c: '#ffd23f', s: 1.2 }, { t: '█'.repeat(Math.ceil(clamp(F.hp / f.hp, 0, 1) * 14)) || ' ', c: '#ff4d4d' }, { t: 'YOU ' + Math.max(0, Math.ceil(G.player.hp)), c: '#7dff8a', s: .9 }], 'rgba(10,8,20,.72)'); };
   function start() {
-    if (F.on) return; const r = F.r = nextUp(), w = r.wear && wearOf(r.wear); Object.assign(F, { on: true, st: 'count', t: 3.2, n: 4, hp: r.hp, side: 1, cool: 1, combo: 0, hitT: [0, 0], blk: 0, arm: 1, phase: 0, lean: 0 }); G.player.hp = 100; G.onMoney?.();
-    foe = new Monkey(G.scene, r.fur, w, { s: r.s }); p.set(0, 0, -4).applyMatrix4(Z.matrixWorld); F.y = 0; go.on = false; go.mesh.visible = gs.visible = false; bars ||= sign(1.1, .5, ['...'], { px: 384, alpha: true, bg: 'rgba(10,8,20,.72)', fog: false }); if (!bars.parent) G.scene.add(bars); bars.visible = true; drawBars(); excite = .6; G.audio.play('ook'); board.set([{ t: 'FIGHT!', s: 2, c: '#ff4d4d' }, r.n]);
+    if (F.on) return; const r = F.r = nextUp(), w = r.wear && wearOf(r.wear); Object.assign(F, { on: true, st: 'count', t: 3.2, n: 4, hp: r.hp, side: 1, cool: 1, combo: 0, shotT: .7, back: 0, w: WEAPONS[r.weapon], stun: 0, hitT: [0, 0], blk: 0, arm: 1, phase: 0, lean: 0 }); G.player.hp = 100; G.onMoney?.();
+    foe = new Monkey(G.scene, r.fur, w, { s: r.s }); F.wm = weaponMesh(r.weapon); F.wm.scale.setScalar(r.s * 1.1); G.scene.add(F.wm); clearShots(); p.set(0, 0, -4).applyMatrix4(Z.matrixWorld); F.y = 0; go.on = false; go.mesh.visible = gs.visible = false; bars ||= sign(1.1, .5, ['...'], { px: 384, alpha: true, bg: 'rgba(10,8,20,.72)', fog: false }); if (!bars.parent) G.scene.add(bars); bars.visible = true; drawBars(); excite = .6; G.audio.play('ook'); board.set([{ t: 'FIGHT!', s: 2, c: '#ff4d4d' }, r.n]);
   }
   function end(win) {
     F.st = win ? 'ko' : 'won'; F.t = win ? 4.5 : 3; excite = 1; G.audio.play('bell'); G.audio.play('cheer');
     if (win) { const done = beaten(); if (!done.includes(F.r.id)) done.push(F.r.id); G.save.wins++; G.earn(100); G.audio.play('win'); G.toast(`YOU WIN! +£100\n${F.r.n} is knocked out`, 5); burst(p.clone().add(V(0, 1.4, 0)), 90, [0xffd23f, 0xff5c8a, 0x5ad1ff, 0x7dff8a], 4, 1.8); }
     else { G.save.losses++; G.store(); G.audio.play('lose'); G.toast(`KNOCKED OUT!\nNo prize this time. Fighting is free, so try again!`, 5); }
   }
-  function clear() { F.on = false; F.st = 'idle'; if (foe) { G.scene.remove(foe.g); foe = null; } bars.visible = false; go.on = true; go.mesh.visible = gs.visible = true; excite = .25; G.player.hp = 100; G.onMoney?.(); showNext(); }
+  function clear() { F.on = false; F.st = 'idle'; clearShots(); if (foe) { G.scene.remove(foe.g, F.wm); foe = null; } bars.visible = false; go.on = true; go.mesh.visible = gs.visible = true; excite = .25; G.player.hp = 100; G.onMoney?.(); showNext(); }
+  const armour = () => wearOf(G.save.outfit)?.armour || 1, tip = V(), wdir = V(), wq = new THREE.Quaternion(), NZ = V(0, 0, -1), mid = V();
+  // one of his shots flies L metres: does it reach you, or your fists or weapon first?
+  F.incoming = (s, L) => {
+    if (!F.on || F.st === 'won' || F.st === 'ko' || F.st === 'bye') return true; const P = G.player, e = s.p.clone().addScaledVector(s.d, L); mid.copy(P.head); mid.y -= .32;
+    if (P.vr && P.hands.some(h => h.active && segD(h.pos, s.p, e) < .19) || P.tip && [.35, .7, 1].some(k => segD(wdir.lerpVectors(P.hands[1].pos, P.tip, k), s.p, e) < .15) && (P.vr || P.punchT[1] > 0)) { G.audio.play('block'); G.toast('BLOCKED!', .7); P.buzz(0, .5, 60); P.buzz(1, .5, 60); return true; }
+    if (segD(P.head, s.p, e) < .2 || segD(mid, s.p, e) < .25) { hurtMe(s.dmg * armour()); return true; } return Math.hypot(e.x - c.x, e.z - c.z) > R + .3 && e.y < H0 + 1.5;
+  };
   F.cancel = () => { if (F.on) clear(); };
   const hurtMe = d => { const P = G.player; P.hp -= d; G.audio.play('ouch'); G.flash(.5); P.buzz(0, 1, 160); P.buzz(1, 1, 160); drawBars(); G.onMoney?.(); if (P.hp <= 0) end(false); };
 
@@ -74,10 +83,13 @@ export function buildArena() {
     const dx = P.head.x - p.x, dz = P.head.z - p.z, dist = Math.hypot(dx, dz) || .01, ux = dx / dist, uz = dz / dist, yaw = Math.atan2(-ux, -uz), want = .98 + (s - 1) * .4;
     F.phase += dt * r.sp * 3.2; F.stun = Math.max(0, (F.stun || 0) - dt); F.lean = lerp(F.lean, 0, 1 - Math.exp(-6 * dt)); let mv = 0;
     if (F.st === 'move') {
-      F.cool -= dt; mv = clamp((dist - want) * 3, -1, 1) * r.sp * (F.stun > 0 ? .15 : 1); if (Math.random() < dt * .5) F.side *= -1; const sd = dist < 2.4 ? F.side * r.sp * .32 * (r.side || 1) : 0; p.x += (ux * mv - uz * sd) * dt; p.z += (uz * mv + ux * sd) * dt;
-      if (F.cool <= 0 && dist < want + .35 && F.stun <= 0) { F.st = 'wind'; F.t = r.wind * (.8 + Math.random() * .4); if (F.combo > 0) F.t = Math.max(.3, F.t * .6); F.tt = F.t; F.arm ^= 1; F.low = Math.random() < .25; }
-    } else if (F.st === 'wind') { F.t -= dt; if (F.stun > 0) { F.st = 'move'; F.cool = .5; F.combo = 0; } else if (F.t <= 0) { F.st = 'hit'; F.t = .17; F.done = false; aim.copy(P.head); if (F.low) aim.y -= .3; from.copy(hand[F.arm]); G.audio.play('swing'); } }
-    else if (F.st === 'hit') { F.t -= dt; if (F.t <= -.14) { F.st = 'move'; F.combo = F.combo > 0 ? F.combo - 1 : r.combo || 0; F.cool = F.combo > 0 ? .1 : r.gap * (.7 + Math.random() * .7); } }
+      F.cool -= dt; F.shotT -= dt; F.back -= dt; const far = F.back > 0; mv = clamp((dist - (far ? 3.6 : want)) * 3, -1, 1) * r.sp * (F.stun > 0 ? .15 : 1); if (Math.random() < dt * .5) F.side *= -1; const sd = dist < 2.4 ? F.side * r.sp * .32 * (r.side || 1) : 0; p.x += (ux * mv - uz * sd) * dt; p.z += (uz * mv + ux * sd) * dt;
+      if (F.w.gun && F.shotT <= 0 && dist > 1.7 && F.stun <= 0) { F.st = 'aim'; F.t = F.tt = .4 + r.wind * .5; G.audio.play('charge', F.t * 2); }
+      else if (F.cool <= 0 && !far && dist < want + .35 && F.stun <= 0) { F.st = 'wind'; F.t = r.wind * (.8 + Math.random() * .4); if (F.combo > 0) F.t = Math.max(.3, F.t * .6); F.tt = F.t; F.arm = F.w.club ? 1 : F.arm ^ 1; F.low = Math.random() < .25; }
+    } else if (F.st === 'aim') { // holds still and points at you, then fires at where you are
+      F.t -= dt; if (F.stun > 0) { F.st = 'move'; F.shotT = 1; } else if (F.t <= 0) { F.st = 'move'; F.shotT = 1.9 + Math.random() * 1.5; F.back = Math.min(F.back, .3); wdir.copy(P.head).sub(F.wm.position); wdir.y -= .1; rivalShot(r.weapon, F.wm.position.clone().addScaledVector(wdir.normalize(), .3), wdir.clone(), r.dmg * .7, 3 + r.sp * 1.3); F.lean = .25; }
+    } else if (F.st === 'wind') { F.t -= dt; if (F.stun > 0) { F.st = 'move'; F.cool = .5; F.combo = 0; } else if (F.t <= 0) { F.st = 'hit'; F.t = .17; F.done = false; aim.copy(P.head); if (F.low) aim.y -= .3; from.copy(hand[F.arm]); if (F.w.club) aim.addScaledVector(wdir.subVectors(aim, from).normalize(), -F.w.club.len * s * .85); G.audio.play('swing'); } }
+    else if (F.st === 'hit') { F.t -= dt; if (F.t <= -.14) { F.st = 'move'; F.combo = F.combo > 0 ? F.combo - 1 : r.combo || 0; F.cool = F.combo > 0 ? .1 : r.gap * (.7 + Math.random() * .7); if (F.w.gun && !F.combo && Math.random() < .45) { F.back = 2.2; F.shotT = Math.min(F.shotT, .6); } } }
     if (dist < .62 && live) { p.x -= ux * (.62 - dist); p.z -= uz * (.62 - dist); }
     const ox = p.x - c.x, oz = p.z - c.z, or = Math.hypot(ox, oz); if (or > R - .5) { p.x = c.x + ox * (R - .5) / or; p.z = c.z + oz * (R - .5) / or; }
     // pose
@@ -90,23 +102,27 @@ export function buildArena() {
       if (ko) { t = at(sd * .5, g + .06, -.3); rx = -.1; } else if (win) { t = at(sd * .42, head.y + .35 * s + Math.sin(T * 9 + i * 2) * .1, .05); rx = 1.3; }
       else if (dist > 1.9 || F.st === 'count') { t = at(sd * .3, g + .05 + Math.max(0, w) * .22, .16 + w * -.2); rx = -.3; }
       else { t = at(sd * .2, head.y - .1 * s + w * .03, .34); rx = .7; }
+      if (i && F.st === 'aim') { t = at(.2, head.y - .06 * s, .42); rx = 0; }
       if (i === F.arm && F.st === 'wind') { const k = 1 - F.t / F.tt; t = at(sd * .36, head.y + (F.low ? -.15 : .16) * s, .3 - .55 * k); rx = .4; }
       if (i === F.arm && F.st === 'hit') { const k = clamp(1 - F.t / .17, 0, 1); t = from.clone().lerp(aim, k); hand[i].copy(t); } else hand[i].lerp(t, 1 - Math.exp(-18 * dt));
       hq[i].setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(X, rx));
     }
     foe.pose(head, q, hand, hq, yaw, -ko * 1.2); bars.position.set(head.x, head.y + .55 * s + .12, head.z); bars.lookAt(P.head);
+    // his weapon: points at you to shoot or strike, otherwise rests in his hand
+    if (F.st === 'aim' || (F.st === 'hit' && F.arm)) { wdir.copy(P.head).sub(hand[1]); if (F.st === 'hit' && F.low) wdir.y -= .3; wq.setFromUnitVectors(NZ, wdir.normalize()); } else wq.setFromAxisAngle(UP, yaw).multiply(hq[0].setFromAxisAngle(X, F.w.club ? (F.st === 'wind' ? 1.7 : .9) : F.w.gun ? .25 : 0));
+    F.wm.quaternion.slerp(wq, 1 - Math.exp(-22 * dt)); F.wm.position.copy(hand[1]); F.wm.scale.setScalar(s * 1.1 * (F.st === 'aim' ? 1 + .25 * (1 - F.t / F.tt) : 1)); F.close = dist < 1.9;
     // his punch lands?
     if (F.st === 'hit' && !F.done) {
-      fist.copy(hand[F.arm]); if (P.hands.some(h => h.active && h.pos.distanceTo(fist) < .2 && h.pos.distanceTo(P.head) > .12) && P.vr) { F.done = true; F.stun = .35; G.audio.play('block'); G.toast('BLOCKED!', .7); P.buzz(0, .5, 60); P.buzz(1, .5, 60); }
-      else { const b = P.head.clone(); b.y -= .32; if (fist.distanceTo(P.head) < .27 || fist.distanceTo(b) < .3) { F.done = true; const w = wearOf(G.save.outfit); P.vel.x += -ux * -1.2; P.vel.z += -uz * -1.2; hurtMe(r.dmg * (.85 + Math.random() * .3) * (w?.armour || 1)); if (F.st === 'won') return; } }
+      fist.copy(hand[F.arm]); tip.copy(fist); if (F.arm && F.w.club) tip.addScaledVector(wdir, F.w.club.len * s); if (P.hands.some(h => h.active && (segD(h.pos, fist, tip) < .2 || h.i && P.tip && segD(tip, h.pos, P.tip) < .18) && h.pos.distanceTo(P.head) > .12) && P.vr) { F.done = true; F.stun = .35; G.audio.play('block'); G.toast('BLOCKED!', .7); P.buzz(0, .5, 60); P.buzz(1, .5, 60); }
+      else { const b = P.head.clone(); b.y -= .32; if (segD(P.head, fist, tip) < .27 || segD(b, fist, tip) < .3) { F.done = true; if (F.arm && F.w.club?.snd) G.audio.play(F.w.club.snd); P.vel.x += -ux * -1.2; P.vel.z += -uz * -1.2; hurtMe(r.dmg * (.85 + Math.random() * .3) * armour()); if (F.st === 'won') return; } }
     }
     // your punch lands?
     const tum = V(head.x, head.y - .33 * s, head.z); F.sp = [[head, .22 * s], [tum, .27 * s]];
     if (live) for (const h of P.hands) {
       if (F.hitT[h.i] > 0) { F.hitT[h.i] -= dt; continue; } if (!h.active) continue; const sp = P.vr ? h.speed : (P.punchT[h.i] > .06 && P.punchT[h.i] < .2 ? 3.6 : 0); if (sp < 1.5) continue;
-      const a = h.pos.distanceTo(head) < .13 + .19 * s, b = h.pos.distanceTo(tum) < .12 + .24 * s; if (!a && !b) continue; const tow = -(h.wv.x * ux + h.wv.z * uz); if (P.vr && tow < sp * .15 && Math.abs(h.wv.y) < sp * .7) continue; // pulling back, not punching
+      const cl = h.i && P.tip ? WEAPONS[G.weapon()].club : null, end2 = cl ? P.tip : h.pos, a = segD(head, h.pos, end2) < .13 + .19 * s, b = segD(tum, h.pos, end2) < .12 + .24 * s; if (!a && !b) continue; const tow = -(h.wv.x * ux + h.wv.z * uz); if (P.vr && (cl ? tow < -sp * .6 : tow < sp * .15 && Math.abs(h.wv.y) < sp * .7)) continue; // pulling back, not punching
      
-      const pw = wearOf(G.save.outfit)?.power || 1, d = clamp((sp - .6) * 3.6, 3, 17) * (a ? 1 : .65) * pw; F.hp -= d; F.hitT[h.i] = .24; F.stun = Math.max(F.stun, clamp(sp * .07, .12, .4)); F.lean = a ? 1 : .5; p.x -= ux * sp * .035; p.z -= uz * sp * .035; G.audio.play('punch', clamp(sp / 4, .5, 1)); P.buzz(h.i, clamp(sp / 5, .4, 1), 90); burst(h.pos, a ? 14 : 7, [0xffffff, 0xffd23f, 0xff8a1e], 2.2, .45); drawBars(); if (Math.random() < .25) G.audio.play('ook'); if (F.hp <= 0) { end(true); break; }
+      const pw = wearOf(G.save.outfit)?.power || 1, d = clamp((sp - .6) * 3.6, 3, cl ? 12 : 17) * (a ? 1 : .65) * pw * (cl?.hit || 1); F.hp -= d; F.hitT[h.i] = cl?.cool || .24; if (cl?.snd) G.audio.play(cl.snd); F.stun = Math.max(F.stun, clamp(sp * .07, .12, .4)); F.lean = a ? 1 : .5; p.x -= ux * sp * .035; p.z -= uz * sp * .035; G.audio.play('punch', clamp(sp / 4, .5, 1)); P.buzz(h.i, clamp(sp / 5, .4, 1), 90); burst(end2, a ? 14 : 7, [0xffffff, 0xffd23f, 0xff8a1e], 2.2, .45); drawBars(); if (Math.random() < .25) G.audio.play('ook'); if (F.hp <= 0) { end(true); break; }
     }
     if (F.st === 'ko' || F.st === 'won') { F.t -= dt; if (F.t <= 0) { const lost = F.st === 'won'; if (lost) { G.fadeTo(() => { clear(); P.place(toWorld(Z, 0, .7, R + 3.5), Z.rotation.y); }); F.st = 'bye'; F.t = 9; } else clear(); } }
   });

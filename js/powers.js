@@ -17,20 +17,21 @@ export function initPowers() {
   for (let i = 0; i < N; i++) { const city = i >= 9, a = i * 2.4; bal.push({ city, x: city ? [18, -18, 0, 18, -18, 8, -30][i - 9] : Math.cos(a) * (10 + i * 2.2), z: city ? G.zones.city.position.z + [0, 10, 18, -30, -18, 10, 18][i - 9] : Math.sin(a) * (10 + i * 2.2), h: 3 + rnd(3), t: 0, p: V() }); im.setColorAt(i, C.set(cols[i % 6])); }
 
   // fire along a line; returns how far it went
-  function shot(o, d, dmg) {
-    let L = castRay(o, d, 60), hit = null; const test = (c, r, fn) => { Q.subVectors(c, o); const t = Q.dot(d); if (t < 0 || t > L) return; if (Q.addScaledVector(d, -t).length() < r) { L = Math.max(.05, t - r * .5); hit = fn; } };
+  function shot(o, d, dmg, max = 60, pad = 0) {
+    let L = castRay(o, d, max), hit = null; const test = (c, r, fn) => { Q.subVectors(c, o); const t = Q.dot(d); if (t < 0 || t > L + r + pad) return; if (Q.addScaledVector(d, -t).length() < r + pad) { L = Math.max(0, Math.min(L - .001, t - r * .5)); hit = fn; } };
     for (const [c, r] of G.fight.spots() || []) test(c, r + .04, () => G.fight.shot(dmg)); for (const [c, r] of G.haunt.spots() || []) test(c, r + .05, () => G.haunt.shot());
     if (G.mode !== 'dark') bal.forEach((q, i) => { if (q.t <= 0 && q.city === (G.world === 'city')) test(q.p, .6, () => { q.t = 14; G.audio.play('pop'); burst(q.p, 26, [cols[i % 6], 0xffffff], 3, .9); }); }); hit?.(); return L;
   }
+  G.hitLine = shot;
   const muzzle = h => { F.set(0, 0, -1).applyQuaternion(h.q); O.set(0, .06, -.33).applyQuaternion(h.q).add(h.pos); };
   function fire(o, d, i) { const L = shot(o, d, 4); lay(bolt, o, d, L); boltT = .09; cool = .26; G.audio.play('zap'); P.buzz(i, .7, 50); burst(o.clone().addScaledVector(d, L), 6, [0xff5a3c, 0xffd23f], 1.4, .3); }
   G.shoot = () => { if (cool > 0) return; const d = V(0, 0, -1).applyQuaternion(P.headQ).applyAxisAngle(V(0, 1, 0), P.yaw); const h = P.hands[1]; muzzle(h); const o = O.clone(), far = P.head.clone().addScaledVector(d, Math.max(2, castRay(P.head, d, 60))); fire(o, far.sub(o).normalize(), 1); };
 
   G.updaters.push((dt, T) => {
-    const hero = G.save.outfit === 'hero' && P.body.g.visible, [l, r] = P.hands; gun.visible = hero && r.active; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
+    const hero = G.save.outfit === 'hero' && P.body.g.visible, [l, r] = P.hands; gun.visible = hero && r.active && G.weapon() === 'blaster'; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
     if (gun.visible) { gun.position.copy(r.pos); gun.quaternion.copy(r.q); }
     if (hero && P.vr) {
-      if (r.active && r.trig && !r.used && !r.aimB && cool <= 0) { muzzle(r); fire(O.clone(), F.clone(), 1); }
+      if (gun.visible && r.trig && !r.used && !r.aimB && cool <= 0) { muzzle(r); fire(O.clone(), F.clone(), 1); }
       if (l.active && l.trig && !l.used && !l.aimB) { beaming = true; F.set(0, 0, -1).applyQuaternion(l.q); O.copy(l.pos).addScaledVector(F, .1); tick -= dt; let L = beam.scale.z; if (tick <= 0) { tick = .12; L = shot(O, F, 1.6); G.audio.play('beam'); P.buzz(0, .3, 70); burst(O.clone().addScaledVector(F, L), 3, [0x37e6ff, 0xffffff], 1.3, .3); } else L = Math.min(L, castRay(O, F, 60)); lay(beam, O, F, L); lay(core, O, F, L); const w = 1 + Math.sin(T * 50) * .2; beam.scale.x = beam.scale.y = w; }
     }
     if (!beaming) { beam.visible = core.visible = false; tick = 0; }

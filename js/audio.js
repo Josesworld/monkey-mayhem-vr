@@ -56,6 +56,18 @@ export class Audio {
       case 'pop': T(700, 120, .08, .4, 'square'); H(3000, 800, .07, .4); break;
       case 'warp': T(180, 1600, .9, .22, 'sawtooth'); T(270, 2400, .9, .15, 'sine', .05); H(400, 4000, .9, .2, 0, .8); break;
       case 'honk': T(330, 330, .3, .16, 'square'); T(415, 415, .3, .16, 'square'); break;
+      case 'squirt': H(2600, 1300, .12, .22, 0, 1.4); break;
+      case 'throw': H(600, 1900, .13, .2); break;
+      case 'pew': T(900, 260, .12, .2, 'triangle'); T(450, 200, .1, .1, 'square'); break;
+      case 'squeak': T(700, 1500, .07, .3, 'square'); T(1500, 800, .09, .25, 'square', .08); break;
+      case 'splat': H(900, 180, .22, .55, 0, .6); T(220, 70, .12, .3, 'sine'); break;
+      case 'boing': T(160, 520, .1, .35, 'triangle'); T(520, 240, .12, .3, 'triangle', .1); T(240, 380, .12, .2, 'triangle', .22); break;
+      case 'blip': T(500 + Math.random() * 300, 1100, .07, .16, 'sine'); break;
+      case 'clang': T(620, 600, .45, .3, 'triangle'); T(1480, 1450, .3, .16, 'square'); break;
+      case 'boom': T(120, 32, .4, .7, 'sine'); H(700, 90, .35, .6, 0, .5, 'lowpass'); break;
+      case 'magic': [880, 1175, 1568].forEach((f, i) => T(f, f * 1.1, .12, .14, 'triangle', i * .05)); break;
+      case 'ray': T(1800, 500, .2, .16, 'sine'); T(1300, 400, .2, .1, 'square', .02); break;
+      case 'charge': T(260, 760, .5 * v, .14, 'triangle'); break;
       case 'hiss': H(5000, 3500, .7, .25, 0, 2); break;
     }
   }

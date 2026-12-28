@@ -13,8 +13,9 @@ A VR game that runs in the Meta Quest 2 browser. You are a monkey with no legs: 
 | Poke buttons, or point and pull the trigger | Click |
 | Right stick turns | Mouse |
 | Robot suit: hold a trigger to fly where that hand points (both = faster) | Hold Space |
+| Weapons: right trigger shoots, or swing it (robot guns fire in the arena only) | Click |
 | Super Ape: right trigger blaster, left trigger beam | Click |
 | Hold B or Y to go back to the middle | Hold B |
 
 ## Where things are in the code
-`js/island.js` land and signs, `js/arena.js` fights and the 16 rivals (names, health, strength, order), `js/shop.js` the shop, `js/monkey.js` colours, outfits, robot suits and prices, `js/funfair.js`, `js/waterpark.js`, `js/haunted.js`, `js/city.js` teleporters, city, houses, parcel job, `js/powers.js` blaster, beam, balloons, `js/player.js` movement (FAST = running speed), `js/audio.js` sounds, `js/core.js` money, saving, collisions. No build step. `lib/` holds three.js and three-mesh-bvh (both MIT).
+`js/island.js` land and signs, `js/arena.js` fights and the 16 rivals (names, health, strength, order), `js/shop.js` the shop, `js/monkey.js` colours, outfits, robot suits and prices, `js/funfair.js`, `js/waterpark.js`, `js/haunted.js`, `js/city.js` teleporters, city, houses, parcel job, `js/weapons.js` every weapon and the Weapon Hut, `js/powers.js` blaster, beam, balloons, `js/player.js` movement (FAST = running speed), `js/audio.js` sounds, `js/core.js` money, saving, collisions. No build step. `lib/` holds three.js and three-mesh-bvh (both MIT).
