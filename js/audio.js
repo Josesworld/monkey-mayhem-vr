@@ -67,6 +67,7 @@ export class Audio {
       case 'boom': T(120, 32, .4, .7, 'sine'); H(700, 90, .35, .6, 0, .5, 'lowpass'); break;
       case 'magic': [880, 1175, 1568].forEach((f, i) => T(f, f * 1.1, .12, .14, 'triangle', i * .05)); break;
       case 'ray': T(1800, 500, .2, .16, 'sine'); T(1300, 400, .2, .1, 'square', .02); break;
+      case 'siren': for (let i = 0; i < 4; i++) T(i % 2 ? 640 : 860, i % 2 ? 860 : 640, .38, .13 * v, 'triangle', i * .38); break;
       case 'alarm': for (let i = 0; i < 4; i++) T(i % 2 ? 700 : 980, i % 2 ? 700 : 980, .13, .22, 'square', i * .15); break;
       case 'charge': T(260, 760, .5 * v, .14, 'triangle'); break;
       case 'hiss': H(5000, 3500, .7, .25, 0, 2); break;

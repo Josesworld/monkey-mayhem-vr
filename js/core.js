@@ -176,7 +176,7 @@ export function button(z, B, x, zz, color, press, o = {}) {
   buttons.push(b); return b;
 }
 export function pressButton(b) {
-  if (b.t > 0 || !b.on) return; b.t = .7; G.audio.play('click'); b.press();
+  if (b.t > 0 || !b.on) return; b.t = b.quick ? .22 : .7; G.audio.play('click'); b.press();
 }
 G.updaters.push(dt => { for (const b of buttons) if (b.t > 0) { b.t -= dt; b.mesh.position.y = b.y0 - .045 * clamp(b.t / .35, 0, 1); } });
 

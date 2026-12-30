@@ -20,6 +20,7 @@ export function initPowers() {
   function shot(o, d, dmg, max = 60, pad = 0) {
     let L = castRay(o, d, max), hit = null; const test = (c, r, fn) => { Q.subVectors(c, o); const t = Q.dot(d); if (t < 0 || t > L + r + pad) return; if (Q.addScaledVector(d, -t).length() < r + pad) { L = Math.max(0, Math.min(L - .001, t - r * .5)); hit = fn; } };
     for (const [c, r] of G.fight.spots() || []) test(c, r + .04, () => G.fight.shot(dmg)); for (const [c, r] of G.haunt.spots() || []) test(c, r + .05, () => G.haunt.shot());
+    for (const [c, r, fn] of G.cops?.spots() || []) test(c, r + .05, () => fn(dmg));
     if (G.mode !== 'dark') bal.forEach((q, i) => { if (q.t <= 0 && q.city === (G.world === 'city')) test(q.p, .6, () => { q.t = 14; G.audio.play('pop'); burst(q.p, 26, [cols[i % 6], 0xffffff], 3, .9); }); }); hit?.(); return L;
   }
   G.hitLine = shot;
@@ -28,7 +29,7 @@ export function initPowers() {
   G.shoot = () => { if (cool > 0) return; const d = V(0, 0, -1).applyQuaternion(P.headQ).applyAxisAngle(V(0, 1, 0), P.yaw); const h = P.hands[1]; muzzle(h); const o = O.clone(), far = P.head.clone().addScaledVector(d, Math.max(2, castRay(P.head, d, 60))); fire(o, far.sub(o).normalize(), 1); };
 
   G.updaters.push((dt, T) => {
-    const hero = G.save.outfit === 'hero' && P.body.g.visible && P.mode !== 'slide', [l, r] = P.hands; gun.visible = hero && r.active && G.weapon() === 'blaster'; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
+    const hero = G.save.outfit === 'hero' && P.body.g.visible && P.mode !== 'slide' && P.sz === 1, [l, r] = P.hands; gun.visible = hero && r.active && G.weapon() === 'blaster'; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
     if (gun.visible) { gun.position.copy(r.pos); gun.quaternion.copy(r.q); }
     if (hero && P.vr) {
       if (gun.visible && r.trig && !r.used && !r.aimB && cool <= 0) { muzzle(r); fire(O.clone(), F.clone(), 1); }
