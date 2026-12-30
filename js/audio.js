@@ -76,8 +76,8 @@ export class Audio {
   // tiny tune player: funfair waltz, arena drums, haunted drone
   update(near) {
     if (!this.on) return; const c = this.c, dark = G.mode === 'dark';
-    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : G.world === 'space' ? .02 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
-    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : G.world === 'space' ? 'space' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
+    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : G.world === 'space' ? .02 : G.world === 'cave' ? .006 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
+    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : G.world === 'space' || G.world === 'cave' ? 'space' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
     const vol = mode === 'fair' ? clamp(1.2 - near.funfair / 30, .05, 1) * .2 : mode === 'island' ? .08 : .14; this.music.gain.value += (vol - this.music.gain.value) * .05;
     if (mode !== this.cur) { this.cur = mode; this.step = 0; }
     while (this.next < c.currentTime + .15) {

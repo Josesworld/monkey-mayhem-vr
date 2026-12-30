@@ -6,20 +6,21 @@ import { waters } from './player.js';
 import { frozen, wearOf } from './monkey.js';
 import { machine } from './city.js';
 import { HUT } from './weapons.js';
+import { MOUND } from './cave.js';
 
 export const PLACES = [['arena', 0, 38, 15, 28.5], ['shop', 72, 42, 25, 27], ['haunted', 144, 40, 16, 27], ['water', 216, 41, 19, 22], ['funfair', 288, 40, 18, 23]] // name, compass angle, distance, clear radius, path length;
 const pos = PLACES.map(([n, a, d, r, e]) => { const t = a * Math.PI / 180; return { n, x: Math.sin(t) * d, z: -Math.cos(t) * d, r, e, ux: Math.sin(t), uz: -Math.cos(t), d }; });
 const SZ = 208, N = 112, CS = SZ / N, hs = new Float32Array((N + 1) * (N + 1));
 const pathD = (x, z) => { let m = 99; for (const p of pos) { const t = clamp(x * p.ux + z * p.uz, 0, p.e); m = Math.min(m, Math.hypot(x - p.ux * t, z - p.uz * t)); } return m; };
-const HA = HUT.deg * Math.PI / 180, hutD = (x, z) => Math.hypot(x - Math.sin(HA) * HUT.dist, z + Math.cos(HA) * HUT.dist), nowhere = new Builder(new THREE.Group());
+const HA = HUT.deg * Math.PI / 180, hutD = (x, z) => Math.hypot(x - Math.sin(HA) * HUT.dist, z + Math.cos(HA) * HUT.dist), nowhere = new Builder(new THREE.Group()), MA = MOUND.deg * Math.PI / 180, rockD = (x, z) => Math.hypot(x - Math.sin(MA) * MOUND.dist, z + Math.cos(MA) * MOUND.dist);
 function shape(x, z) {
-  const r = Math.hypot(x, z); let open = smooth(8, 14, r) * smooth(2.4, 6, pathD(x, z)); for (const p of pos) open *= smooth(p.r + 2, p.r + 7, Math.hypot(x - p.x, z - p.z)); open *= smooth(7.5, 11, hutD(x, z));
+  const r = Math.hypot(x, z); let open = smooth(8, 14, r) * smooth(2.4, 6, pathD(x, z)); for (const p of pos) open *= smooth(p.r + 2, p.r + 7, Math.hypot(x - p.x, z - p.z)); open *= smooth(7.5, 11, hutD(x, z)) * smooth(7.5, 12, rockD(x, z));
   const hill = 2.2 + 1.6 * Math.sin(x * .13 + 1) * Math.cos(z * .11) + .8 * Math.sin(x * .31 + z * .27);
   const edge = 64 + 4 * Math.sin(Math.atan2(z, x) * 5) + 2 * Math.sin(Math.atan2(z, x) * 9 + 1); return lerp(H0 + hill * open * .9, -4.5, smooth(edge, edge + 24, r));
 }
 export function buildIsland() {
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) hs[j * (N + 1) + i] = shape(-SZ / 2 + i * CS, -SZ / 2 + j * CS);
-  setGround((x, z) => { if (z < -700) return H0; const u = clamp((x + SZ / 2) / CS, 0, N - .001), v = clamp((z + SZ / 2) / CS, 0, N - .001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * (N + 1) + i; return lerp(lerp(hs[k], hs[k + 1], a), lerp(hs[k + N + 1], hs[k + N + 2], a), b); });
+  setGround((x, z) => { if (x > 700) return -80; if (z < -700) return H0; const u = clamp((x + SZ / 2) / CS, 0, N - .001), v = clamp((z + SZ / 2) / CS, 0, N - .001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * (N + 1) + i; return lerp(lerp(hs[k], hs[k + 1], a), lerp(hs[k + N + 1], hs[k + N + 2], a), b); });
   const S = G.scene, world = new THREE.Group(); S.add(world); G.outdoors = world;
   // land
   const g = new THREE.PlaneGeometry(SZ, SZ, N, N); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hs[i]);
@@ -46,14 +47,14 @@ export function buildIsland() {
 
   // greenery, split in quarters so the headset can skip what is behind you
   const quarter = [0, 1, 2, 3].map(() => new Builder(world)), shade = [];
-  const free = (x, z, m) => { if (Math.hypot(x, z) < 10 || pathD(x, z) < 4.6) return false; return pos.every(p => Math.hypot(x - p.x, z - p.z) > p.r + m); }; const qd = (x, z) => hutD(x, z) < 8.5 ? nowhere /* keep the Weapon Hut's plot clear */ : quarter[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)];
+  const free = (x, z, m) => { if (Math.hypot(x, z) < 10 || pathD(x, z) < 4.6) return false; return pos.every(p => Math.hypot(x - p.x, z - p.z) > p.r + m); }; const qd = (x, z) => hutD(x, z) < 8.5 || rockD(x, z) < 7.5 ? nowhere /* keep these plots clear */ : quarter[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)];
   const palm = (x, z, h) => { const B = qd(x, z), y = groundY(x, z) - .2, la = rnd(6.28), ln = rnd(.05, .22) * h; let pr = V(x, y, z); for (let k = 1; k <= 4; k++) { const f = k / 4, n = V(x + Math.cos(la) * ln * f * f, y + h * f, z + Math.sin(la) * ln * f * f); B.beam(pr, n, .2 - k * .02, 0x9a7346, { c: true, seg: 7 }); pr = n; } for (let k = 0; k < 8; k++) { const an = k / 8 * 6.28 + rnd(.3); const f = new THREE.ConeGeometry(.42, 2.6, 4); f.scale(1, 1, .16); f.translate(0, 1.3, 0); f.rotateX(1.75 + rnd(.3)); f.rotateY(an); B.add(f, 0x3f9b34, { p: pr.toArray(), j: .2 }); } for (let k = 0; k < 3; k++) B.sph(.15, 0x5f3b1e, pr.x + Math.cos(k * 2.1) * .22, pr.y - .18, pr.z + Math.sin(k * 2.1) * .22, { d: 0 }); shade.push([x, z, 1.7]); };
   const tree = (x, z, h, s) => { const B = qd(x, z), y = groundY(x, z) - .3; B.cyl(.32 * s, .55 * s, h, 0x6d4a2c, x, y + h / 2, z, { seg: 8 }); for (let k = 0; k < 3; k++) { const an = k * 2.1 + rnd(.6), hh = h * (.5 + k * .13); B.beam(V(x, y + hh, z), V(x + Math.cos(an) * 1.7 * s, y + hh + .8, z + Math.sin(an) * 1.7 * s), .12 * s, 0x6d4a2c, { c: true }); B.sph(1 * s, 0x3c8a35, x + Math.cos(an) * 1.9 * s, y + hh + 1.1, z + Math.sin(an) * 1.9 * s, { c: true, s: [1, .6, 1], j: .2 }); } B.sph(2.1 * s, 0x47a03b, x, y + h + .5, z, { c: true, s: [1, .62, 1], j: .2 }); shade.push([x, z, 2.6 * s]); };
   let n = 0; for (let i = 0; i < 900 && n < 34; i++) { const an = rnd(6.28), r = 57 + rnd(12), x = Math.cos(an) * r, z = Math.sin(an) * r; if (free(x, z, 2) && groundY(x, z) > .2 && !shade.some(s => Math.hypot(s[0] - x, s[1] - z) < 4)) { palm(x, z, 4.5 + rnd(3)); n++; } }
   n = 0; for (let i = 0; i < 1500 && n < 26; i++) { const an = rnd(6.28), r = 11 + rnd(46), x = Math.cos(an) * r, z = Math.sin(an) * r; if (free(x, z, 3) && !shade.some(s => Math.hypot(s[0] - x, s[1] - z) < 5)) { tree(x, z, 4 + rnd(4), .8 + rnd(.5)); n++; } }
   n = 0; for (let i = 0; i < 1500 && n < 90; i++) { const an = rnd(6.28), r = 9 + rnd(56), x = Math.cos(an) * r, z = Math.sin(an) * r; if (!free(x, z, .5)) continue; n++; const B = qd(x, z), y = groundY(x, z); if (n % 4 === 0) B.sph(.4 + rnd(.8), 0x8d8f94, x, y + .1, z, { c: true, d: 0, s: [1, .8, 1.1] }); else if (n % 4 === 1) B.sph(.35 + rnd(.3), 0x4a9e3a, x, y + .15, z, { d: 0, j: .25 }); else for (let k = 0; k < 5; k++) B.add(new THREE.ConeGeometry(.05, .4, 3), [0xff5c8a, 0xffd23f, 0x6ecb4a, 0xffffff, 0x6ecb4a][k], { p: [x + rnd(-.4, .4), y + .15, z + rnd(-.4, .4)] }); }
   quarter.forEach(b => b.build());
-  const sh = shade.filter(s => hutD(s[0], s[1]) >= 8.5).map(([x, z, r]) => { const k = new THREE.CircleGeometry(r, 12); k.rotateX(-Math.PI / 2); const pp = k.attributes.position; for (let i = 0; i < pp.count; i++) pp.setXYZ(i, pp.getX(i) + x, groundY(pp.getX(i) + x, pp.getZ(i) + z) + .05, pp.getZ(i) + z); return k; }); const shm = new THREE.Mesh(mergeGeometries(sh), new THREE.MeshBasicMaterial({ color: 0x0c2a10, transparent: true, opacity: .25, depthWrite: false })); world.add(shm);
+  const sh = shade.filter(s => hutD(s[0], s[1]) >= 8.5 && rockD(s[0], s[1]) >= 7.5).map(([x, z, r]) => { const k = new THREE.CircleGeometry(r, 12); k.rotateX(-Math.PI / 2); const pp = k.attributes.position; for (let i = 0; i < pp.count; i++) pp.setXYZ(i, pp.getX(i) + x, groundY(pp.getX(i) + x, pp.getZ(i) + z) + .05, pp.getZ(i) + z); return k; }); const shm = new THREE.Mesh(mergeGeometries(sh), new THREE.MeshBasicMaterial({ color: 0x0c2a10, transparent: true, opacity: .25, depthWrite: false })); world.add(shm);
 
   // the middle: golden monkey statue, signposts and instructions
   const C = new Builder(world), y = H0; const sx = 0, sz = 4.6;

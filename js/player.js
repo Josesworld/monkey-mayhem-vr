@@ -4,7 +4,7 @@ import { G, V, clamp, resolve, groundY, buttons, pressButton, clearLine, burst }
 import { Monkey, furOf, wearOf } from './monkey.js';
 import { WEAPONS } from './weapons.js';
 
-const HR = .075, HEAD_R = .16, BODY_R = .2, BODY_Y = -.33, ARM = 1.05, GRAV = 9.8, PUSH = 1.25, MAXV = 7.8, FAST = 1.3, /* FAST: 1.3 = 30% quicker running and swimming */ UP = V(0, 1, 0);
+const HR = .075, HEAD_R = .16, BODY_R = .2, BODY_Y = -.33, LONG = 1.2, /* LONG: 1.2 = arms reach 20% further than yours really do */ ARM = 1.05 * LONG, GRAV = 9.8, PUSH = 1.25, MAXV = 7.8, FAST = 1.95, /* FAST: 1.95 = nearly twice as quick as it first was */ FLY = 1.5, UP = V(0, 1, 0);
 const _a = V(), _b = V(), _n = V(), _q = new THREE.Quaternion(), _h = V();
 export const waters = []; // {has(x,z), y}
 
@@ -36,15 +36,17 @@ export class Player {
     for (const s of frame.session.inputSources) {
       if (s.handedness !== 'left' && s.handedness !== 'right') continue; const h = this.hands[s.handedness === 'right' ? 1 : 0]; h.src = s;
       const g = s.gripSpace && frame.getPose(s.gripSpace, ref), a = s.targetRaySpace && frame.getPose(s.targetRaySpace, ref); if (!g && !a) continue;
-      h.active = true; h.local.copy((g || a).transform.position); h.lq.copy((a || g).transform.orientation); h.local.add(_a.set(0, 0, -.07).applyQuaternion(h.lq));
+      h.active = true; h.local.copy((g || a).transform.position); h.lq.copy((a || g).transform.orientation); h.local.add(_a.set(0, 0, -.07).applyQuaternion(h.lq)); this.stretch(h);
       const b = s.gamepad?.buttons || [], x = s.gamepad?.axes?.[2] || 0; h.trigWas = h.trig; h.trig = !!b[0]?.pressed; h.grip = !!b[1]?.pressed || (b[1]?.value > .6); if (b[5]?.pressed) back = true; if (b[4]?.pressed) this.growBtn = true;
       if (h.i === 1) { if (Math.abs(x) > .65 && !this.turned) { this.turned = true; this.turn(-Math.sign(x) * Math.PI / 6); } else if (Math.abs(x) < .3) this.turned = false; }
     }
     this.back = back;
   }
+  // longer arms: push the hand further out from the shoulders
+  stretch(h) { _a.copy(this.headL); _a.y -= .18; h.local.sub(_a).multiplyScalar(LONG).add(_a); }
   readPC(dt) {
     this.headL.set(0, 0, 0); this.headQ.setFromAxisAngle(_a.set(1, 0, 0), this.pitch); this.cam.position.copy(this.headL); this.cam.quaternion.copy(this.headQ); this.back = !!this.keys.KeyB;
-    for (const h of this.hands) { const s = h.i ? 1 : -1, t = this.punchT[h.i]; if (t > 0) this.punchT[h.i] = Math.max(0, t - dt); const k = t > 0 ? Math.sin((1 - t / .28) * Math.PI) : 0; h.active = true; h.local.set(s * (.26 - k * .22), -.24 + k * .17, -.38 - k * .42).applyQuaternion(this.headQ); h.lq.copy(this.headQ); h.grip = false; }
+    for (const h of this.hands) { const s = h.i ? 1 : -1, t = this.punchT[h.i]; if (t > 0) this.punchT[h.i] = Math.max(0, t - dt); const k = t > 0 ? Math.sin((1 - t / .28) * Math.PI) : 0; h.active = true; h.local.set(s * (.26 - k * .22), -.24 + k * .17, -.38 - k * .42).applyQuaternion(this.headQ); this.stretch(h); h.lq.copy(this.headQ); h.grip = false; }
   }
   punch() { this.lastPunch = this.tip ? 1 : this.lastPunch ^ 1; if (this.punchT[this.lastPunch] <= 0) { this.punchT[this.lastPunch] = .28; G.audio.play('swing'); } }
 
@@ -109,18 +111,18 @@ export class Player {
     if (this.climbRope(dt)) return;
     const R = this.rig, robot = this.canFly, jets = robot ? this.hands.filter(h => h.active && h.trig && !h.used && !h.aimB) : [];
     if (jets.length) { // robot suit: fly the way your hand points, two triggers go faster
-      this.flying = true; const d = V(); for (const h of jets) d.add(_a.set(0, 0, -1).applyQuaternion(h.q)); if (d.lengthSq() < .01) d.set(0, 1, 0); d.normalize().multiplyScalar(jets.length > 1 ? 13 : 8.5); this.vel.lerp(d, 1 - Math.exp(-3 * dt));
+      this.flying = true; const d = V(); for (const h of jets) d.add(_a.set(0, 0, -1).applyQuaternion(h.q)); if (d.lengthSq() < .01) d.set(0, 1, 0); d.normalize().multiplyScalar((jets.length > 1 ? 13 : 8.5) * FLY); this.vel.lerp(d, 1 - Math.exp(-3 * dt));
       this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); this.held = false; this.hist.length = 0; for (const h of this.hands) { h.touch = h.held = false; h.target.copy(h.local).applyMatrix4(R.matrixWorld); h.pos.copy(h.target); } return;
     }
     const z = this.sz, HZ = HR * z, big = z > 1.5 ? 2.2 : 1; let any = this.hands.some(h => h.touch);
-    if (!any) { this.vel.y -= GRAV * big * dt; if (robot && this.vel.y < -3.2) this.vel.y = -3.2; if (this.grounded) { const f = Math.exp(-7 * dt); this.vel.x *= f; this.vel.z *= f; } const l = this.vel.length(); if (l > 16 * big) this.vel.multiplyScalar(16 * big / l); this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); }
+    if (!any) { this.vel.y -= GRAV * big * dt; if (robot && this.vel.y < -3.2) this.vel.y = -3.2; if (this.grounded) { const f = Math.exp(-7 * dt); this.vel.x *= f; this.vel.z *= f; } const l = this.vel.length(); if (l > 24 * big) this.vel.multiplyScalar(24 * big / l); this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); }
     const sum = V(); let cnt = 0;
     for (const h of this.hands) {
       if (!h.active) { h.touch = false; continue; }
       h.target.copy(h.local).applyMatrix4(R.matrixWorld); _a.subVectors(h.target, this.head); const L = _a.length(); if (L > ARM * z) h.target.copy(this.head).addScaledVector(_a, ARM * z / L); if (h.carry) { h.touch = h.held = false; h.pos.copy(h.target); continue; }
       if (h.touch) {
         _a.subVectors(h.pos, h.target); const away = _a.dot(h.n);
-        if ((!h.grip && away < -.015 * z) || (h.held && !h.grip && away < .005 * z) || _a.length() > .95 * z || !resolve(_b.copy(h.pos), HZ + .04 * z, _n)) { h.touch = false; h.held = false; }
+        if ((!h.grip && away < -.015 * z) || (h.held && !h.grip && away < .005 * z) || _a.length() > .95 * LONG * z || !resolve(_b.copy(h.pos), HZ + .04 * z, _n)) { h.touch = false; h.held = false; }
         if (h.touch && h.grip) h.held = true;
       }
       if (!h.touch) {
@@ -135,15 +137,15 @@ export class Player {
     }
     any = cnt > 0;
     if (any) {
-      sum.divideScalar(cnt); if (sum.length() > .5 * z) sum.setLength(.5 * z); const was = R.position.clone(); this.vel.set(0, 0, 0);
-      if (!this.hands.some(h => h.held)) { const ex = V(sum.x, 0, sum.z).multiplyScalar(FAST - 1); sum.add(ex); for (const h of this.hands) if (h.touch) { h.pos.add(ex); if (resolve(h.pos, HZ, _n)) h.n.copy(_n); } } this.move(sum);
+      sum.divideScalar(cnt); if (sum.length() > .6 * z) sum.setLength(.6 * z); const was = R.position.clone(); this.vel.set(0, 0, 0);
+      if (!this.hands.some(h => h.held)) { const ex = V(sum.x, 0, sum.z).multiplyScalar(FAST / LONG - 1); sum.add(ex); for (const h of this.hands) if (h.touch) { h.pos.add(ex); if (resolve(h.pos, HZ, _n)) h.n.copy(_n); } } this.move(sum);
       const v = R.position.clone().sub(was).divideScalar(dt); this.hist.push(v); if (this.hist.length > 5) this.hist.shift(); this.held = true;
       // when both hands are planted let them drift so they never fight each other
       for (const h of this.hands) if (h.touch) { h.target.copy(h.local).applyMatrix4(R.matrixWorld); if (cnt > 1 && !h.held) { _a.subVectors(h.target, h.pos); _a.addScaledVector(h.n, -_a.dot(h.n)).multiplyScalar(.5); h.pos.add(_a); if (resolve(h.pos, HZ, _n)) h.n.copy(_n); } }
     } else if (this.held) { // let go: fly off at the speed you pushed
       this.held = false; const v = V(); for (const q of this.hist) v.add(q); v.divideScalar(this.hist.length || 1).multiplyScalar(PUSH); const l = v.length(), fl = Math.hypot(v.x, v.z), cap = MAXV * FAST * big; if (fl > cap) { v.x *= cap / fl; v.z *= cap / fl; } v.y = Math.min(v.y, MAXV * big); if (l > .5) this.vel.copy(v); this.hist.length = 0;
     }
-    for (const h of this.hands) { h.target.copy(h.local).applyMatrix4(R.matrixWorld); if (!h.touch && h.active) { /* carry a free hand along with the body, but never through a wall */ _a.copy(h.target); if (h.target.distanceTo(h.pos) > .9 * z || !resolve(_a, HZ, _n)) h.pos.copy(h.target); } }
+    for (const h of this.hands) { h.target.copy(h.local).applyMatrix4(R.matrixWorld); if (!h.touch && h.active) { /* carry a free hand along with the body, but never through a wall */ _a.copy(h.target); if (h.target.distanceTo(h.pos) > .9 * LONG * z || !resolve(_a, HZ, _n)) h.pos.copy(h.target); } }
   }
   freePC(dt) {
     const k = this.keys, f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (k.ArrowLeft) this.yaw += 2 * dt; if (k.ArrowRight) this.yaw -= 2 * dt;
@@ -160,9 +162,9 @@ export class Player {
     if (this.wet && !was && this.vel.y < -1.2) { G.audio.play('splash', clamp(-this.vel.y / 5, .3, 1)); burst(V(x, wy + .1, z), 40, [0xffffff, 0x9fe4ff, 0x4fc3f7], clamp(-this.vel.y * .6, 1.5, 4), .8); }
     if (this.wet) {
       this.vel.y += GRAV * 1.35 * clamp(deep / .32, 0, 1.5) * dt; const f = Math.exp(-1.7 * dt); this.vel.multiplyScalar(f);
-      if (this.vr) for (const h of this.hands) if (h.active && !h.touch && h.pos.y < wy + .03 && h.wv.length() > .35) { this.vel.addScaledVector(h.wv, -2.6 * FAST * dt); if (Math.random() < dt * 5) { G.audio.play('swim'); this.buzz(h.i, .15, 20); } }
+      if (this.vr) for (const h of this.hands) if (h.active && !h.touch && h.pos.y < wy + .03 && h.wv.length() > .35) { this.vel.addScaledVector(h.wv, -2.6 * FAST / LONG * dt); if (Math.random() < dt * 5) { G.audio.play('swim'); this.buzz(h.i, .15, 20); } }
     }
-    if (G.world === 'space') return; if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
+    if (G.world === 'space' || G.world === 'cave') return; if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
     const r = Math.hypot(x, z); if (r > 108) { this.rig.position.x -= x * (1 - 108 / r); this.rig.position.z -= z * (1 - 108 / r); this.sync(); } if (r > 92) { this.vel.x -= x / r * 14 * dt; this.vel.z -= z / r * 14 * dt; }
   }
 }
