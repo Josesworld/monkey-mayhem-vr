@@ -67,6 +67,7 @@ export class Audio {
       case 'boom': T(120, 32, .4, .7, 'sine'); H(700, 90, .35, .6, 0, .5, 'lowpass'); break;
       case 'magic': [880, 1175, 1568].forEach((f, i) => T(f, f * 1.1, .12, .14, 'triangle', i * .05)); break;
       case 'ray': T(1800, 500, .2, .16, 'sine'); T(1300, 400, .2, .1, 'square', .02); break;
+      case 'alarm': for (let i = 0; i < 4; i++) T(i % 2 ? 700 : 980, i % 2 ? 700 : 980, .13, .22, 'square', i * .15); break;
       case 'charge': T(260, 760, .5 * v, .14, 'triangle'); break;
       case 'hiss': H(5000, 3500, .7, .25, 0, 2); break;
     }
@@ -74,8 +75,8 @@ export class Audio {
   // tiny tune player: funfair waltz, arena drums, haunted drone
   update(near) {
     if (!this.on) return; const c = this.c, dark = G.mode === 'dark';
-    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
-    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
+    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : G.world === 'space' ? .02 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
+    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : G.world === 'space' ? 'space' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
     const vol = mode === 'fair' ? clamp(1.2 - near.funfair / 30, .05, 1) * .2 : mode === 'island' ? .08 : .14; this.music.gain.value += (vol - this.music.gain.value) * .05;
     if (mode !== this.cur) { this.cur = mode; this.step = 0; }
     while (this.next < c.currentTime + .15) {
@@ -87,6 +88,7 @@ export class Audio {
       } else if (mode === 'arena') { if ([0, 3, 6, 8, 11, 14].includes(s % 16)) n(s % 16 === 8 ? 38 : 33, .18, 'triangle', 1.2); if (s % 4 === 2) n(57, .05, 'square', .15); d = .15; }
       else if (mode === 'shop') { const ch = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]][Math.floor(s / 8) % 4]; n(ch[[0, 1, 2, 1][s % 4]] + 12, .2, 'triangle', .4); if (s % 4 === 0) n(ch[0] - 12, .4, 'sine', .6); d = .2; }
       else if (mode === 'city') { const r = [45, 45, 50, 52][Math.floor(s / 16) % 4], k = s % 16; if ([0, 3, 6, 10, 12].includes(k)) n(r, .16, 'triangle', 1); if (k % 8 === 4) n(r + 24, .06, 'square', .25); if ([2, 5, 7, 11, 14].includes(k) && (s >> 4) % 2) n(r + 24 + [0, 3, 5, 7, 10][(s * 7) % 5], .14, 'square', .22); d = .15; }
+      else if (mode === 'space') { const ch = [[57, 64, 69, 72, 76], [53, 60, 65, 69, 76], [48, 55, 64, 67, 74], [55, 62, 67, 71, 74]][Math.floor(s / 16) % 4], k = s % 16; n(ch[[0, 2, 4, 3, 1, 3, 4, 2][s % 8]] + 12, .3, 'triangle', .35); if (k === 0) n(ch[0] - 12, 2.2, 'sine', .9); if (k === 8) n(ch[1] - 12, 1.2, 'sine', .5); d = .17; }
       else if (mode === 'dark') { if (s % 8 === 0) { n(31, 2.6, 'sawtooth', .5); n(37, 2.6, 'sine', .6); } if (s % 8 === 5 && Math.random() < .7) n([79, 80, 85, 73][s % 4], 1.4, 'sine', .3); d = .4; }
       else { const sc = [60, 62, 64, 67, 69, 72, 74, 76]; if (Math.random() < .42) n(sc[Math.floor(Math.random() * 8)] + 0, .4, 'triangle', .5); if (s % 8 === 0) n([36, 41, 43, 36][Math.floor(s / 8) % 4] + 12, .8, 'sine', .8); if (Math.random() < .02) this.tone(1800 + Math.random() * 900, 2600, .12, .05, 'sine', at); d = .22; }
       this.next += d;

@@ -24,6 +24,7 @@ export const G = {
     this.save.money -= n; this.store(); this.audio.play('coin'); return true;
   },
   earn(n) { this.save.money += n; this.store(); this.audio.play('coin'); },
+  ropes: [], // things to climb quickly: { x, z, y1 top, k speed, on }
   toast() {}, fadeTo(cb) { cb(); }, onMoney: null,
 };
 

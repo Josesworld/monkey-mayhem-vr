@@ -27,7 +27,7 @@ export class Player {
     if (yaw !== undefined) { _a.set(0, 0, -1).applyQuaternion(this.headQ); this.yaw = this.vr ? yaw - Math.atan2(-_a.x, -_a.z) : yaw; }
     this.rig.position.set(0, 0, 0); this.sync(); this.rig.position.copy(p).sub(this.head); this.sync(); this.vel.set(0, 0, 0); this.hist.length = 0; this.letGo();
   }
-  letGo() { for (const h of this.hands) { h.touch = false; h.target.copy(h.local).applyMatrix4(this.rig.matrixWorld); h.pos.copy(h.target); h.last.copy(h.pos); } }
+  letGo() { this.ropeT = 0; this.mantle = null; for (const h of this.hands) { h.rope = null; h.touch = false; h.target.copy(h.local).applyMatrix4(this.rig.matrixWorld); h.pos.copy(h.target); h.last.copy(h.pos); } }
   turn(a) { const p = this.head.clone(); this.yaw += a; this.sync(); this.rig.position.add(p.sub(this.head)); this.sync(); this.letGo(); }
 
   readVR(frame, ref) {
@@ -84,7 +84,28 @@ export class Player {
   }
 
   get canFly() { return !!wearOf(G.save.outfit)?.robot && !G.fight?.on; }
+  // ropes: squeeze GRIP near one to latch on, then pull down to climb. Letting go gives you a moment to grab again
+  climbRope(dt) {
+    let on = null, dy = 0, n = 0; const M4 = this.rig.matrixWorld;
+    for (const h of this.hands) {
+      if (!h.active || !h.grip) { h.noRope = false; if (h.rope) { h.rope = null; this.ropeT = .35; } continue; } h.target.copy(h.local).applyMatrix4(M4);
+      if (!h.rope && !h.noRope) { const q = G.ropes.find(q => q.on && h.target.y < q.y1 + .15 && Math.hypot(h.target.x - q.x, h.target.z - q.z) < .4); if (q) { h.rope = q; h.ropeY = h.local.y; this.buzz(h.i, .6, 60); G.audio.play('pat', 1); } }
+      if (h.rope) { on = h.rope; dy += h.ropeY - h.local.y; h.ropeY = h.local.y; n++; }
+    }
+    if (on?.over && this.head.y > on.y1 - .6) this.mantle = on; // near the top it swings you over on to the pillar, even if you let go
+    if (this.mantle) {
+      const q = this.mantle, f = 1 - Math.exp(-9 * dt), d = V((q.over.x - this.head.x) * f, (q.y1 - .35 - this.head.y) * f, (q.over.z - this.head.z) * f); this.vel.set(0, 0, 0); this.move(d); this.mantleT = (this.mantleT || 0) + dt;
+      if (!q.on || this.mantleT > 1.5 || Math.hypot(q.over.x - this.head.x, q.over.z - this.head.z) < .12) { this.letGo(); this.mantleT = 0; for (const h of this.hands) h.noRope = h.grip; } for (const h of this.hands) { h.touch = h.held = false; h.target.copy(h.local).applyMatrix4(M4); h.pos.copy(h.target); } return true;
+    }
+    if (!on) { if (!(this.ropeT > 0)) return false; this.ropeT -= dt; } this.vel.set(0, 0, 0); this.hist.length = 0; this.held = false;
+    if (on) {
+      const d = V(0, clamp(dy / n * on.k, -.4, .4), 0); if (this.head.y + d.y > on.y1 + .05) d.y = Math.max(0, on.y1 + .05 - this.head.y);
+      const x = this.head.x - on.x, z = this.head.z - on.z, L = Math.hypot(x, z) || 1, f = 1 - Math.exp(-7 * dt), tx = on.x + x / L * .42, tz = on.z + z / L * .42; d.x = (tx - this.head.x) * f; d.z = (tz - this.head.z) * f; this.move(d);
+    }
+    for (const h of this.hands) { h.touch = h.held = false; h.target.copy(h.local).applyMatrix4(M4); h.pos.copy(h.target); if (h.rope) { h.pos.x = h.rope.x; h.pos.z = h.rope.z; } } return true;
+  }
   freeVR(dt) {
+    if (this.climbRope(dt)) return;
     const R = this.rig, robot = this.canFly, jets = robot ? this.hands.filter(h => h.active && h.trig && !h.used && !h.aimB) : [];
     if (jets.length) { // robot suit: fly the way your hand points, two triggers go faster
       this.flying = true; const d = V(); for (const h of jets) d.add(_a.set(0, 0, -1).applyQuaternion(h.q)); if (d.lengthSq() < .01) d.set(0, 1, 0); d.normalize().multiplyScalar(jets.length > 1 ? 13 : 8.5); this.vel.lerp(d, 1 - Math.exp(-3 * dt));
@@ -140,7 +161,7 @@ export class Player {
       this.vel.y += GRAV * 1.35 * clamp(deep / .32, 0, 1.5) * dt; const f = Math.exp(-1.7 * dt); this.vel.multiplyScalar(f);
       if (this.vr) for (const h of this.hands) if (h.active && !h.touch && h.pos.y < wy + .03 && h.wv.length() > .35) { this.vel.addScaledVector(h.wv, -2.6 * FAST * dt); if (Math.random() < dt * 5) { G.audio.play('swim'); this.buzz(h.i, .15, 20); } }
     }
-    if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
+    if (G.world === 'space') return; if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
     const r = Math.hypot(x, z); if (r > 108) { this.rig.position.x -= x * (1 - 108 / r); this.rig.position.z -= z * (1 - 108 / r); this.sync(); } if (r > 92) { this.vel.x -= x / r * 14 * dt; this.vel.z -= z / r * 14 * dt; }
   }
 }

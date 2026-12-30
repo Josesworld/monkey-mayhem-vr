@@ -10,6 +10,7 @@ import { buildWaterpark } from './waterpark.js';
 import { buildHaunted } from './haunted.js';
 import { Player } from './player.js';
 import { buildCity } from './city.js';
+import { buildSpace } from './space.js';
 import { initPowers } from './powers.js';
 import { initWeapons, buildHut } from './weapons.js';
 
@@ -19,13 +20,16 @@ const ren = G.ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 
 addEventListener('resize', () => { if (ren.xr.isPresenting) return; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
 
 // lights and mood
-const sky = new THREE.HemisphereLight(0xdff2ff, 0xc9bd9a, 2.1), sun = new THREE.DirectionalLight(0xfff0cf, 1.8), lamp = new THREE.PointLight(0xffb866, 0, 9, 1.4); sun.position.set(60, 90, 45); scene.add(sky, sun, sun.target, lamp); const dayC = new THREE.Color(0xbfe6fb), nightC = new THREE.Color(0x05040a); scene.background = dayC; scene.fog = new THREE.Fog(0xbfe6fb, 90, 420);
-G.setMode = m => { G.mode = m; const d = m === 'dark'; scene.background = d ? nightC : dayC; scene.fog.color.copy(d ? nightC : dayC); scene.fog.near = d ? 1.5 : 90; scene.fog.far = d ? 11 : 420; sky.intensity = d ? .5 : 2.1; sky.color.set(d ? 0x7f8cff : 0xdff2ff); sun.intensity = d ? 0 : 1.8; const town = G.world === 'city'; G.outdoors.visible = !d && !town; G.heaven.visible = !d; G.heaven.position.z = town ? G.zones.city.position.z : 0; for (const k in G.zones) G.zones[k].visible = d ? k === 'haunted' : (k === 'city') === town; };
+const sky = new THREE.HemisphereLight(0xdff2ff, 0xc9bd9a, 2.1), sun = new THREE.DirectionalLight(0xfff0cf, 1.8), lamp = new THREE.PointLight(0xffb866, 0, 9, 1.4); sun.position.set(60, 90, 45); scene.add(sky, sun, sun.target, lamp); const dayC = new THREE.Color(0xbfe6fb), nightC = new THREE.Color(0x352c55); scene.background = dayC; scene.fog = new THREE.Fog(0xbfe6fb, 90, 420);
+G.setMode = m => { G.mode = m; const d = m === 'dark'; scene.background = d ? nightC : dayC; scene.fog.color.copy(d ? nightC : dayC); scene.fog.near = d ? 12 : 90; scene.fog.far = d ? 60 : 420; sky.intensity = d ? 5.6 : 2.1; sky.color.set(d ? 0xd6cfff : 0xdff2ff); sun.intensity = d ? 0 : 1.8; const town = G.world === 'city', space = G.world === 'space'; G.outdoors.visible = !d && !town && !space; G.heaven.visible = !d && !space; stars.visible = false; G.heaven.position.z = town ? G.zones.city.position.z : 0; for (const k in G.zones) G.zones[k].visible = d ? k === 'haunted' : space ? k === 'space' : k !== 'space' && (k === 'city') === town; };
+// the sky from day (0) to deep space (1), with stars coming out
+const mix = new THREE.Color(), deep = new THREE.Color(0x070720), blue = new THREE.Color(0x2f6fd8), stars = (() => { const n = 900, a = new Float32Array(n * 3), v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(800).toArray(a, i * 3); } const m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 3.2, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false })); m.frustumCulled = false; m.visible = false; m.renderOrder = -1; scene.add(m); return m; })();
+G.sky = t => { if (t <= 0) { scene.background = dayC; scene.fog.color.copy(dayC); stars.visible = false; return; } t < .5 ? mix.copy(dayC).lerp(blue, t * 2) : mix.copy(blue).lerp(deep, t * 2 - 1); scene.background = mix; scene.fog.color.copy(mix); stars.visible = t > .25; stars.material.opacity = clamp((t - .25) / .6, 0, 1); stars.position.copy(P.head); };
 G.world = 'island';
 
-G.audio = new Audio(); initBits(); buildIsland(); buildArena(); buildShop(); buildHaunted(); buildWaterpark(); buildFunfair(); buildCity(); buildHut(); const tris = finishSolids();
+G.audio = new Audio(); initBits(); buildIsland(); buildArena(); buildShop(); buildHaunted(); buildWaterpark(); buildFunfair(); buildCity(); buildHut(); buildSpace(); const tris = finishSolids();
 const P = G.player = new Player(scene, cam, ren); initPowers(); initWeapons(); P.place(V(0, H0 + .6, 0), 0); G.setMode('day');
-G.home = () => { G.fight.cancel(); G.haunt.cancel(); if (P.mode === 'ride') return G.offRide?.(); if (P.mode === 'busy') return; G.fadeTo(() => { P.mode = 'free'; P.drive = null; P.place(G.world === 'city' ? toWorld(G.zones.city, 0, .8, 4) : V(0, H0 + .6, 0), 0); }); };
+G.home = () => { G.fight.cancel(); G.haunt.cancel(); if (G.space.busy) return; if (P.mode === 'ride') return G.offRide?.(); if (P.mode === 'busy') return; G.fadeTo(() => { G.space.cancel(); P.mode = 'free'; P.drive = null; P.place(G.world === 'city' ? toWorld(G.zones.city, 0, .8, 4) : V(0, H0 + .6, 0), 0); }); };
 G.travel = to => { if (P.mode !== 'free' || G.world === to) return; G.fight.cancel(); G.job?.cancel(); G.audio.play('warp'); P.buzz(0, .8, 400); P.buzz(1, .8, 400); burst(P.head, 60, [0x37e6ff, 0xffffff, 0xb57bff], 2.5, .8); G.fadeTo(() => { G.world = to; G.setMode('day'); if (to === 'city') { P.place(toWorld(G.zones.city, 0, .8, 4), 0); G.toast('Welcome to Monkey City!\nBuy a house or deliver parcels', 4); } else { P.place(V(3, H0 + .6, 1), 0); G.toast('Back on the island', 2.5); } }); };
 
 // fades and flashes: a ball around your eyes
@@ -62,11 +66,11 @@ const begin = () => { $('menu').hidden = true; if (!playing) { playing = true; P
 async function enterVR() {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); G.audio.start(); ren.xr.setFoveation(1); await ren.xr.setSession(s); begin(); setTimeout(() => P.place(V(0, H0 + .6, 0), 0), 400); G.toast('Welcome to Monkey Mayhem!\nPush off the ground with your hands', 6);
-    s.addEventListener('end', () => { playing = false; G.fight.cancel(); G.haunt.cancel(); G.job?.cancel(); G.world = 'island'; G.setMode('day'); P.mode = 'free'; P.drive = null; $('menu').hidden = false; $('hud').hidden = true; P.body.g.visible = false; P.rig.position.y = 10; cam.fov = 75; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
+    s.addEventListener('end', () => { playing = false; G.fight.cancel(); G.haunt.cancel(); G.job?.cancel(); G.space.cancel(); G.world = 'island'; G.setMode('day'); P.mode = 'free'; P.drive = null; $('menu').hidden = false; $('hud').hidden = true; P.body.g.visible = false; P.rig.position.y = 10; cam.fov = 75; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
   } catch (e) { $('msg').textContent = 'VR did not start: ' + e.message + '. Try again, or reload the page.'; }
 }
 $('vr').onclick = enterVR; $('pc').onclick = () => { begin(); $('hud').hidden = false; ren.domElement.requestPointerLock?.(); };
-$('wipe').onclick = () => { if (confirm('Start again with £50 and lose your colours, outfits and wins?')) { G.reset(); P.dress(); G.refreshShop(); G.refreshArena(); G.refreshHouses(); G.refreshHut(); } };
+$('wipe').onclick = () => { if (confirm('Start again with £50 and lose your colours, outfits and wins?')) { G.reset(); P.dress(); G.refreshShop(); G.refreshArena(); G.refreshHouses(); G.refreshHut(); G.refreshRope(); } };
 const vrOK = navigator.xr ? await navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : false; $('vr').disabled = !vrOK; $('msg').textContent = vrOK ? 'Headset ready. Clear some space around you first!' : 'To play in VR, open this same address in your Quest 2 browser. You can also play here with a keyboard and mouse.'; if (!vrOK) $('vr').textContent = 'VR headset not found';
 document.body.dataset.ready = '1'; $('load').hidden = true; $('menu').hidden = false;
 

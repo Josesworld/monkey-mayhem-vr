@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G, V, H0, M, Builder, zone, sign, put, button, toLocal, toWorld, burst, clamp, lerp } from './core.js';
 import { waters } from './player.js';
+import { buildRope } from './space.js';
 
 export function buildWaterpark() {
   const Z = zone('water', 216, 41), B = new Builder(Z), RR = 18, TZ = -10, PX = 0, PZ = 5, PR = 6.6;
@@ -36,7 +37,7 @@ export function buildWaterpark() {
   // ticket desk
   B.box(2.2, 2.6, 1.4, 0xff8a1e, 5.6, 1.3, RR + 1.4); B.add(new THREE.ConeGeometry(1.9, .9, 4), 0xffffff, { p: [5.6, 3, RR + 1.4], r: [0, Math.PI / 4, 0] }); put(Z, sign(1.9, 1, ['TICKETS', { t: '£5 to enter', c: '#7dff8a' }], { px: 384, bg: '#0c5a68' }), 5.6, 1.7, RR + 2.12); 
   const gate = new THREE.Group(); Z.add(gate); const gb = new Builder(gate); for (let i = 0; i < 5; i++) gb.box(5.6, .12, .12, i % 2 ? 0xffffff : 0xe5322d, 0, .4 + i * .4, RR, { c: false }); gb.build(); let ticket = false, nag = 0;
-  button(Z, B, 3.9, RR + 2.6, 0x18b4cc, () => { if (ticket) return G.toast('You already have a ticket'); if (G.pay(5, 'the waterpark')) { ticket = true; G.toast('Welcome to Splash Island!\nClimb the tower and pick a slide', 4); } }); B.build();
+  button(Z, B, 3.9, RR + 2.6, 0x18b4cc, () => { if (ticket) return G.toast('You already have a ticket'); if (G.pay(5, 'the waterpark')) { ticket = true; G.toast('Welcome to Splash Island!\nRide the slides, or climb the ROPE TO SPACE', 4); } }); buildRope(Z, B); B.build();
 
   let sl = null, tip = 12; const PL = V();
   G.updaters.push((dt, T) => {
