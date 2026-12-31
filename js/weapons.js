@@ -106,7 +106,7 @@ export function initWeapons() {
     const want = G.weapon(), w = want && WEAPONS[want]; if (want !== id) { if (held) S.remove(held); held = want && !w.own ? weaponMesh(want) : null; if (held) S.add(held); id = want; cool = .3; }
     cool -= dt; kick = Math.max(0, kick - dt * 7); P.tip = null;
     if (held) {
-      held.visible = P.body.g.visible && r.active && P.mode !== 'slide' && P.sz === 1;
+      held.visible = P.body.g.visible && r.active && P.mode !== 'slide' && P.mode !== 'car' && P.sz === 1;
       if (held.visible) {
         const c = w.club, t = P.punchT[1], tilt = c ? (P.vr ? .75 : .95 - .95 * (t > 0 ? Math.sin((1 - t / .28) * Math.PI) : 0)) : kick * .25; wq.copy(r.q).multiply(tq.setFromAxisAngle(X, tilt)); held.quaternion.copy(wq); held.position.copy(r.pos).add(F.set(0, 0, kick * .05).applyQuaternion(wq));
         if (c) P.tip = P.weaponAt.set(0, 0, -c.len).applyQuaternion(wq).add(r.pos);

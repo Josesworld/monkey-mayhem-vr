@@ -29,7 +29,7 @@ export function initPowers() {
   G.shoot = () => { if (cool > 0) return; const d = V(0, 0, -1).applyQuaternion(P.headQ).applyAxisAngle(V(0, 1, 0), P.yaw); const h = P.hands[1]; muzzle(h); const o = O.clone(), far = P.head.clone().addScaledVector(d, Math.max(2, castRay(P.head, d, 60))); fire(o, far.sub(o).normalize(), 1); };
 
   G.updaters.push((dt, T) => {
-    const hero = G.save.outfit === 'hero' && P.body.g.visible && P.mode !== 'slide' && P.sz === 1, [l, r] = P.hands; gun.visible = hero && r.active && G.weapon() === 'blaster'; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
+    const hero = G.save.outfit === 'hero' && P.body.g.visible && P.mode !== 'slide' && P.mode !== 'car' && P.sz === 1, [l, r] = P.hands; gun.visible = hero && r.active && G.weapon() === 'blaster'; cool -= dt; boltT -= dt; if (boltT <= 0) bolt.visible = false; let beaming = false;
     if (gun.visible) { gun.position.copy(r.pos); gun.quaternion.copy(r.q); }
     if (hero && P.vr) {
       if (gun.visible && r.trig && !r.used && !r.aimB && cool <= 0) { muzzle(r); fire(O.clone(), F.clone(), 1); }

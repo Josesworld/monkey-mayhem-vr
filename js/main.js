@@ -12,6 +12,7 @@ import { Player } from './player.js';
 import { buildCity } from './city.js';
 import { buildSpace } from './space.js';
 import { buildCave } from './cave.js';
+import { buildRockets } from './rocket.js';
 import { initPowers } from './powers.js';
 import { initWeapons, buildHut } from './weapons.js';
 
@@ -22,15 +23,17 @@ addEventListener('resize', () => { if (ren.xr.isPresenting) return; cam.aspect =
 
 // lights and mood
 const sky = new THREE.HemisphereLight(0xdff2ff, 0xc9bd9a, 2.1), sun = new THREE.DirectionalLight(0xfff0cf, 1.8), lamp = new THREE.PointLight(0xffb866, 0, 9, 1.4); sun.position.set(60, 90, 45); scene.add(sky, sun, sun.target, lamp); const dayC = new THREE.Color(0xbfe6fb), nightC = new THREE.Color(0x352c55); scene.background = dayC; scene.fog = new THREE.Fog(0xbfe6fb, 90, 420);
-G.setMode = m => { G.mode = m; const d = m === 'dark'; scene.background = d ? nightC : dayC; scene.fog.color.copy(d ? nightC : dayC); scene.fog.near = d ? 12 : 90; scene.fog.far = d ? 60 : 420; sky.intensity = d ? 5.6 : 2.1; sky.color.set(d ? 0xd6cfff : 0xdff2ff); sun.intensity = d ? 0 : 1.8; const town = G.world === 'city', only = G.world === 'space' || G.world === 'cave' ? G.world : '', space = !!only; G.outdoors.visible = !d && !town && !space; G.heaven.visible = !d && !space; stars.visible = false; G.heaven.position.z = town ? G.zones.city.position.z : 0; for (const k in G.zones) G.zones[k].visible = d ? k === 'haunted' : only ? k === only : k !== 'space' && k !== 'cave' && (k === 'city') === town; };
+const SOLO = ['space', 'cave', 'orbit', 'moon', 'mars', 'jupiter', 'uranus']; // places where nothing else is drawn
+G.setMode = m => { G.mode = m; const d = m === 'dark'; scene.background = d ? nightC : dayC; scene.fog.color.copy(d ? nightC : dayC); scene.fog.near = d ? 12 : 90; scene.fog.far = d ? 60 : 420; sky.intensity = d ? 5.6 : 2.1; sky.color.set(d ? 0xd6cfff : 0xdff2ff); sun.intensity = d ? 0 : 1.8; const town = G.world === 'city', only = SOLO.includes(G.world) ? G.world : '', space = !!only; G.outdoors.visible = !d && !town && !space; G.heaven.visible = !d && !space; stars.visible = false; G.heaven.position.z = town ? G.zones.city.position.z : 0; for (const k in G.zones) G.zones[k].visible = d ? k === 'haunted' : only ? k === only : !SOLO.includes(k) && (k === 'city') === town; };
 // the sky from day (0) to deep space (1), with stars coming out
 const mix = new THREE.Color(), deep = new THREE.Color(0x070720), blue = new THREE.Color(0x2f6fd8), stars = (() => { const n = 900, a = new Float32Array(n * 3), v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(800).toArray(a, i * 3); } const m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 3.2, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false })); m.frustumCulled = false; m.visible = false; m.renderOrder = -1; scene.add(m); return m; })();
 G.sky = t => { if (t <= 0) { scene.background = dayC; scene.fog.color.copy(dayC); stars.visible = false; return; } t < .5 ? mix.copy(dayC).lerp(blue, t * 2) : mix.copy(blue).lerp(deep, t * 2 - 1); scene.background = mix; scene.fog.color.copy(mix); stars.visible = t > .25; stars.material.opacity = clamp((t - .25) / .6, 0, 1); stars.position.copy(P.head); };
+G.air = (c, t, night) => { mix.set(c).lerp(deep, t); scene.background = mix; scene.fog.color.copy(mix); stars.visible = night || t > .25; stars.material.opacity = night ? 1 : clamp((t - .25) / .6, 0, 1); stars.position.copy(P.head); };
 G.world = 'island';
 
-G.audio = new Audio(); initBits(); buildIsland(); buildArena(); buildShop(); buildHaunted(); buildWaterpark(); buildFunfair(); buildCity(); buildHut(); buildSpace(); buildCave(); const tris = finishSolids();
+G.audio = new Audio(); initBits(); buildIsland(); buildArena(); buildShop(); buildHaunted(); buildWaterpark(); buildFunfair(); buildCity(); buildHut(); buildSpace(); buildCave(); buildRockets(); const tris = finishSolids();
 const P = G.player = new Player(scene, cam, ren); initPowers(); initWeapons(); G.startCity(); P.place(V(0, H0 + .6, 0), 0); G.setMode('day');
-G.home = () => { G.heist.cancel(); G.fight.cancel(); G.haunt.cancel(); if (G.space.busy) return; if (P.mode === 'ride') return G.offRide?.(); if (P.mode === 'busy') return; G.fadeTo(() => { G.shrink(); G.space.cancel(); if (G.world === 'cave') { G.world = 'island'; G.setMode('day'); } P.mode = 'free'; P.drive = null; P.place(G.world === 'city' ? toWorld(G.zones.city, 0, .8, 4) : V(0, H0 + .6, 0), 0); }); };
+G.home = () => { G.heist.cancel(); G.fight.cancel(); G.haunt.cancel(); if (G.space.busy) return; if (P.mode === 'ride') return G.offRide?.(); if (P.mode === 'busy') return; G.fadeTo(() => { G.shrink(); G.space.cancel(); if (G.world !== 'city' && G.world !== 'island') { G.world = 'island'; G.setMode('day'); } P.mode = 'free'; P.drive = null; P.place(G.world === 'city' ? toWorld(G.zones.city, 0, .8, 4) : V(0, H0 + .6, 0), 0); }); };
 G.travel = to => { if (P.mode !== 'free' || G.world === to) return; G.fight.cancel(); G.job?.cancel(); G.heist.cancel(); G.audio.play('warp'); P.buzz(0, .8, 400); P.buzz(1, .8, 400); burst(P.head, 60, [0x37e6ff, 0xffffff, 0xb57bff], 2.5, .8); G.fadeTo(() => { G.shrink(); G.world = to; G.setMode('day'); if (to === 'city') { P.place(toWorld(G.zones.city, 0, .8, 4), 0); G.toast('Welcome to Monkey City!\nGo in any building, and visit the GUN SHOP', 4); } else { P.place(V(3, H0 + .6, 1), 0); G.toast('Back on the island', 2.5); } }); };
 
 // fades and flashes: a ball around your eyes

@@ -67,6 +67,7 @@ export class Audio {
       case 'boom': T(120, 32, .4, .7, 'sine'); H(700, 90, .35, .6, 0, .5, 'lowpass'); break;
       case 'magic': [880, 1175, 1568].forEach((f, i) => T(f, f * 1.1, .12, .14, 'triangle', i * .05)); break;
       case 'ray': T(1800, 500, .2, .16, 'sine'); T(1300, 400, .2, .1, 'square', .02); break;
+      case 'parp': T(150, 62, .5, .5, 'sawtooth'); T(95, 48, .55, .45, 'square', .04); H(500, 200, .4, .2); break;
       case 'siren': for (let i = 0; i < 4; i++) T(i % 2 ? 640 : 860, i % 2 ? 860 : 640, .38, .13 * v, 'triangle', i * .38); break;
       case 'alarm': for (let i = 0; i < 4; i++) T(i % 2 ? 700 : 980, i % 2 ? 700 : 980, .13, .22, 'square', i * .15); break;
       case 'charge': T(260, 760, .5 * v, .14, 'triangle'); break;
@@ -76,8 +77,8 @@ export class Audio {
   // tiny tune player: funfair waltz, arena drums, haunted drone
   update(near) {
     if (!this.on) return; const c = this.c, dark = G.mode === 'dark';
-    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : G.world === 'space' ? .02 : G.world === 'cave' ? .006 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
-    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : G.world === 'space' || G.world === 'cave' ? 'space' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
+    this.sea.gain.value = dark ? .006 : G.world === 'city' ? .012 : G.world === 'space' ? .02 : G.world === 'cave' ? .006 : G.world !== 'island' ? 0 : .05; this.crowd.gain.value += ((near.arena < 14 && !dark ? .06 : 0) - this.crowd.gain.value) * .05;
+    const mode = dark ? 'dark' : G.world === 'city' ? 'city' : G.world !== 'island' ? 'space' : near.funfair < 30 ? 'fair' : near.arena < 16 ? 'arena' : near.shop < 22 ? 'shop' : 'island';
     const vol = mode === 'fair' ? clamp(1.2 - near.funfair / 30, .05, 1) * .2 : mode === 'island' ? .08 : .14; this.music.gain.value += (vol - this.music.gain.value) * .05;
     if (mode !== this.cur) { this.cur = mode; this.step = 0; }
     while (this.next < c.currentTime + .15) {

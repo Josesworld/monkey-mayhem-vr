@@ -72,7 +72,7 @@ export class Player {
     else { this.drive?.(dt); this.sync(); for (const h of this.hands) { h.touch = false; h.target.copy(h.local).applyMatrix4(R.matrixWorld); h.pos.copy(h.target); } }
     // buttons: poke them, or point and pull the trigger
     let aim = null;
-    for (const h of this.hands) if (h.active) {
+    for (const h of this.hands) if (h.active && this.mode !== 'car') { // no pressing buttons while you drive
       if (!h.trig) h.used = false; h.aimB = null;
       for (const b of buttons) { const near = Math.abs(h.pos.x - b.pos.x) < .4 && b.zone.visible && b.on && Math.hypot(h.pos.x - b.pos.x, h.pos.z - b.pos.z) < .2 && Math.abs(h.pos.y - b.pos.y) < .13; if (near && !b.inside[h.i] && this.vr) { this.buzz(h.i, .8, 60); pressButton(b); } b.inside[h.i] = near; }
       if (this.vr) { const b = h.aimB = this.aimAt(h); if (b) { aim = [h.target, b]; if (h.trig && !h.trigWas) { h.used = true; this.buzz(h.i, .8, 60); pressButton(b); } } }
@@ -115,7 +115,7 @@ export class Player {
       this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); this.held = false; this.hist.length = 0; for (const h of this.hands) { h.touch = h.held = false; h.target.copy(h.local).applyMatrix4(R.matrixWorld); h.pos.copy(h.target); } return;
     }
     const z = this.sz, HZ = HR * z, big = z > 1.5 ? 2.2 : 1; let any = this.hands.some(h => h.touch);
-    if (!any) { this.vel.y -= GRAV * big * dt; if (robot && this.vel.y < -3.2) this.vel.y = -3.2; if (this.grounded) { const f = Math.exp(-7 * dt); this.vel.x *= f; this.vel.z *= f; } const l = this.vel.length(); if (l > 24 * big) this.vel.multiplyScalar(24 * big / l); this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); }
+    if (!any) { this.vel.y -= GRAV * (G.grav ?? 1) * big * dt; if (robot && this.vel.y < -3.2) this.vel.y = -3.2; if (this.grounded) { const f = Math.exp(-7 * dt); this.vel.x *= f; this.vel.z *= f; } const l = this.vel.length(); if (l > 24 * big) this.vel.multiplyScalar(24 * big / l); this.move(_a.copy(this.vel).multiplyScalar(dt).clone()); }
     const sum = V(); let cnt = 0;
     for (const h of this.hands) {
       if (!h.active) { h.touch = false; continue; }
@@ -150,7 +150,7 @@ export class Player {
   freePC(dt) {
     const k = this.keys, f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (k.ArrowLeft) this.yaw += 2 * dt; if (k.ArrowRight) this.yaw -= 2 * dt;
     const fly = this.canFly && k.Space, big = this.sz > 1.5 ? 2 : 1, sp = (fly ? 9 : 5) * FAST * big, w = _a.set(s, 0, -f); if (w.lengthSq()) w.normalize(); w.applyAxisAngle(UP, this.yaw).multiplyScalar(sp); const c = 1 - Math.exp(-(this.grounded || this.wet ? 12 : 4) * dt); this.vel.x += (w.x - this.vel.x) * c; this.vel.z += (w.z - this.vel.z) * c;
-    this.vel.y -= GRAV * big * dt; if (fly) { this.flying = true; this.vel.y += (6 - this.vel.y) * (1 - Math.exp(-4 * dt)); } else if (k.Space && (this.grounded || this.wet)) { this.vel.y = (this.wet ? 3.5 : 6) * big; } 
+    this.vel.y -= GRAV * (G.grav ?? 1) * big * dt; if (fly) { this.flying = true; this.vel.y += (6 - this.vel.y) * (1 - Math.exp(-4 * dt)); } else if (k.Space && (this.grounded || this.wet)) { this.vel.y = (this.wet ? 3.5 : 6) * big; } 
     const before = this.head.clone(); this.move(_b.copy(this.vel).multiplyScalar(dt).clone());
     // walking into a wall climbs it, so a PC player can reach everything too
     if (f > 0 && this.head.distanceTo(before) < sp * dt * .45) this.vel.y = 3 * big;
@@ -164,7 +164,7 @@ export class Player {
       this.vel.y += GRAV * 1.35 * clamp(deep / .32, 0, 1.5) * dt; const f = Math.exp(-1.7 * dt); this.vel.multiplyScalar(f);
       if (this.vr) for (const h of this.hands) if (h.active && !h.touch && h.pos.y < wy + .03 && h.wv.length() > .35) { this.vel.addScaledVector(h.wv, -2.6 * FAST / LONG * dt); if (Math.random() < dt * 5) { G.audio.play('swim'); this.buzz(h.i, .15, 20); } }
     }
-    if (G.world === 'space' || G.world === 'cave') return; if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
+    if (G.world !== 'island' && G.world !== 'city') return; if (this.head.y > 48) { this.vel.y = Math.min(this.vel.y, 0); } if (G.world === 'city') return;
     const r = Math.hypot(x, z); if (r > 108) { this.rig.position.x -= x * (1 - 108 / r); this.rig.position.z -= z * (1 - 108 / r); this.sync(); } if (r > 92) { this.vel.x -= x / r * 14 * dt; this.vel.z -= z / r * 14 * dt; }
   }
 }
